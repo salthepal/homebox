@@ -161,3 +161,30 @@ A project ("Upgrade NAS to 10GbE") is an ordered checklist of steps, linked to o
 - Add the env vars from §7 to the Unraid template, alongside the existing Homebox/Postgres vars.
 - Cloudflare: the OAuth callback is a normal browser request from the logged-in user, so no Access bypass is needed. (Only the optional ICS feed would need one, for `/api/v1/x/calendar/*`.)
 - **Back up Postgres before the first deploy of each task that adds migrations.** Custom migrations are forward-only.
+
+## 9. As built (2026-11-28)
+
+All of §6 and §7, plus the optional ICS feed, are implemented and merged into `custom`. The design above stands. These are the places where
+the implementation is more specific than, or differs from, the plan. See [`README.md`](README.md) for the user-facing summary.
+
+- **Seams:** exactly the three in §4, unchanged (`main.go` call, nav spread, item-tabs spread). R6: no new dependencies; `go.mod`, `go.sum`, `package.json` untouched.
+- **Migrations** (own table `x_goose_db_version`, both dialects): `00001` meta, `00002` projects, `00003` Google Calendar, `00004` ICS feed.
+- **`x_project_entities`** has no ent schema (its composite key has no upstream edge to model); the repo reads and writes it with plain SQL on the same `*sql.DB`. Deleting a project also deletes its steps and links explicitly, so cleanup does not depend on SQLite's foreign-key pragma.
+- **`x_gcal_connections`** gained a `broken` boolean (a revoked or expired token), used by the Reconnect state.
+- **`x_ics_feeds`** (new): one row per group, only the SHA-256 of the token is stored.
+- **Projects behaviour:**
+  - A step is completed only through `POST .../complete`; create and plain edit reject `done` (400). Leaving `done` through an edit is allowed.
+  - Completion claims the step atomically (conditional update) before the maintenance entry is created, so concurrent requests cannot create duplicates; the loser gets 409. A failed entry creation reverts the claim.
+  - Auto-start (`idea`/`planning` to `in_progress`) is a narrow conditional update that fires only when a step transitions into `doing`, and runs in the same transaction as the step write.
+  - Validation lives in the repo layer so every caller gets it: names/titles at most 255 bytes, money finite, 0 to <1e12, at most 2 decimals, request bodies exactly one JSON value.
+  - Sweepers (daily): `x-projects-sweep` (links and step references to deleted items or maintenance entries), `x-gcal-sweep` (Google credentials of deleted groups), `x-ics-sweep` (ICS tokens of deleted groups).
+- **Google Calendar behaviour beyond §7:**
+  - OAuth callback revalidates group membership (the signed state alone is not enough). Disconnect revokes the Google grant only when no other group uses the same Google account.
+  - Switching the target calendar first removes Homebox's events from the old calendar (a deleted old calendar counts as cleaned) and drops the links. Reconnecting with a different Google account drops the links; the old events cannot be removed.
+  - Event inserts are never retried on 5xx (a retry could duplicate); 429 is retried. PATCH sends description and reminder overrides explicitly so they can be cleared. Owned duplicates of one source are deleted. The change hook defers to commit for transactional writes.
+  - `POST /gcal/sync` returns the partial result together with the error (502) when some events fail.
+  - Step events: `📋` on the due date; none for `skipped` steps; done steps follow `include_completed`; a done step that logged a maintenance entry has no step event of its own (the maintenance event covers it); cancelled projects keep their done steps' events and drop the rest.
+- **ICS feed (§7 "Later / optional", built):** owner-only create/rotate/revoke, any member can read status (never the token); feed limited to 5000 events (completed within 365 days, scheduled within 2 years), `ETag`/304, `Cache-Control: no-store` on every response, per-IP rate limit with a capped bucket map. A token whose group no longer exists answers 404.
+- **Not built:** two-way sync via `events.watch`, recurring maintenance.
+- **CI note:** `x-ci` and `x-seam-guard` trigger only for PRs whose base is `custom`. A stacked PR (base = another feature branch) gets no checks until it is retargeted; if retargeting does not start them, run `x-ci` via *Run workflow* on the branch.
+

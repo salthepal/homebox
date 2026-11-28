@@ -1,5 +1,9 @@
 # Task list — execute in order
 
+> **Status (2026-11-28): all tasks F1–F3, P1–P4 and G1–G4 are done and merged into `custom`.** What is left is owner-side:
+> deploy and verify against real Google (Google Cloud setup and env vars in `REPO-SETUP.md` §7, Cloudflare bypass for
+> `/api/v1/x/calendar/*`), back up Postgres first. See `README.md` for the overview and `PLAN.md` §9 for what was built.
+
 **How to work a task (agents):**
 1. Read `.fork/PLAN.md` (rules R1–R11 are binding) and the task below. Do **one** task per session/PR.
 2. Branch from latest `custom`: `x/<task-id>-<slug>` (e.g. `x/f1-ci-guardrails`). **`custom` requires a PR (ruleset), so a direct push to it is rejected.** If your harness assigns `custom` as the working branch, still push to an `x/…` branch and open the PR from there.
