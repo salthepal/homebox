@@ -189,4 +189,5 @@ Per-group revocable token (stored hashed), `GET /api/v1/x/calendar/{token}.ics`,
 
 ### [x] X1 · Dependabot security bumps (owner-approved exception to R6)
 Bumped `go-jose/v4` to 4.1.6 (`backend/go.mod`, `go.sum`); `nuxt` 4.6.4, `vitest` 4.1.x, `vue-i18n`, `dompurify`, `markdown-it`, `vite`, `typescript` 5.9.3, `vue-tsc` 3.x plus `pnpm.overrides` for transitives (`frontend/package.json`, lockfile); `astro` 7.4.7 plus overrides in `docs/`. This intentionally touches seam-guard-blocked files, so the guard needs an owner override. On the next upstream rebase, take upstream's side for these files and re-run `pnpm audit` / Dependabot.
-**Known gaps:** frontend `minimatch` (>=7 <11) override omitted: v11 breaks the eslint config load. `pnpm run typecheck` reports ~56 errors in upstream `.vue` files with nuxt 4.6 + vue-tsc 3.3 (baseline was 0); not fixed here because upstream files are off limits.
+**Notes:** `vue` is pinned to 3.5.46 (and `@vue/runtime-core` ^3.5.46) because the newer nuxt pulls 3.5.46, and two Vue copies in the lockfile broke typechecking. `typescript` / `vue-tsc` are unchanged (newer `vue-tsc` adds errors in upstream files).
+**Known gaps:** one moderate `minimatch` alert remains, reached only via the dev-only `eslint-plugin-import-x`; minimatch 11 breaks it, so it is left for upstream.
