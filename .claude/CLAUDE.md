@@ -2,8 +2,9 @@
 
 This is a **personal fork** of sysadminsmedia/homebox. Read these before changing anything:
 
+0. `.fork/README.md`: overview of what the fork adds, configuration, deployment and known limitations.
 1. `.fork/PLAN.md`: branch model, the **rebase contract (rules R1–R11, binding)**, architecture, and feature specs.
-2. `.fork/TASKS.md`: ordered task list. Do the **next unchecked task only**, one task per PR.
+2. `.fork/TASKS.md`: task history. All planned tasks are done (see its status banner); for new work, add a task there first, then do **one task per PR**.
 3. `.fork/REPO-SETUP.md`: GitHub settings (human-run). Don't change repo settings yourself.
 
 Non-negotiables:
