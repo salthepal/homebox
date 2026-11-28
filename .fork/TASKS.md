@@ -182,3 +182,11 @@ Per-group revocable token (stored hashed), `GET /api/v1/x/calendar/{token}.ics`,
 - **Local Postgres in a cloud session:** `/usr/lib/postgresql/16/bin/initdb` + `pg_ctl` as the `postgres` user, data dir under `/var/tmp`. `TEST_X_PG_DSN=postgres://postgres@localhost:5432/postgres?sslmode=disable`.
 - **Custom dialogs:** upstream's `Dialog` is bound to a fixed `DialogID` enum in `dialog-provider`, so layer dialogs use reka-ui's `DialogRoot` with `v-model:open` and the `ui/dialog` content parts instead.
 - **Custom JSON is snake_case:** `CustomApi` types mirror the Go handlers (`target_date`, `entity_ids`, ...), not upstream's camelCase.
+
+---
+
+## Phase X — maintenance
+
+### [x] X1 · Dependabot security bumps (owner-approved exception to R6)
+Bumped `go-jose/v4` to 4.1.6 (`backend/go.mod`, `go.sum`); `nuxt` 4.6.4, `vitest` 4.1.x, `vue-i18n`, `dompurify`, `markdown-it`, `vite`, `typescript` 5.9.3, `vue-tsc` 3.x plus `pnpm.overrides` for transitives (`frontend/package.json`, lockfile); `astro` 7.4.7 plus overrides in `docs/`. This intentionally touches seam-guard-blocked files, so the guard needs an owner override. On the next upstream rebase, take upstream's side for these files and re-run `pnpm audit` / Dependabot.
+**Known gaps:** frontend `minimatch` (>=7 <11) override omitted: v11 breaks the eslint config load. `pnpm run typecheck` reports ~56 errors in upstream `.vue` files with nuxt 4.6 + vue-tsc 3.3 (baseline was 0); not fixed here because upstream files are off limits.
