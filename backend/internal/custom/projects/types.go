@@ -78,6 +78,10 @@ type Step struct {
 
 // ProjectInput is the editable part of a project (create and full-replace update).
 // Empty Status means "idea" on create and "keep current" on update.
+//
+// EntityIDs is optional and handled by the Service (the Repo ignores it): nil means "no
+// links" on create and "keep current links" on update; non-nil replaces the links with
+// exactly that set (an empty slice clears them).
 type ProjectInput struct {
 	Name        string
 	Description string
@@ -85,6 +89,7 @@ type ProjectInput struct {
 	Priority    int
 	TargetDate  *time.Time
 	Budget      *float64
+	EntityIDs   *[]uuid.UUID
 }
 
 // StepInput is the editable part of a step (create and full-replace update).

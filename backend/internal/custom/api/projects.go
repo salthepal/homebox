@@ -78,14 +78,17 @@ type StepDTO struct {
 	UpdatedAt          time.Time  `json:"updated_at"`
 }
 
-// ProjectBody is the create/update request body.
+// ProjectBody is the create/update request body. entity_ids is optional: omitted (or null)
+// means no links on create and "keep current links" on update; a list replaces the links
+// with exactly those items ([] clears them), same as PUT /projects/{id}/entities.
 type ProjectBody struct {
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Status      string   `json:"status"`
-	Priority    int      `json:"priority"`
-	TargetDate  *string  `json:"target_date"`
-	Budget      *float64 `json:"budget"`
+	Name        string       `json:"name"`
+	Description string       `json:"description"`
+	Status      string       `json:"status"`
+	Priority    int          `json:"priority"`
+	TargetDate  *string      `json:"target_date"`
+	Budget      *float64     `json:"budget"`
+	EntityIDs   *[]uuid.UUID `json:"entity_ids"`
 }
 
 // StepBody is the step create/update request body.
@@ -190,7 +193,7 @@ func projectInput(b ProjectBody) (projects.ProjectInput, error) {
 	}
 	return projects.ProjectInput{
 		Name: b.Name, Description: b.Description, Status: b.Status, Priority: b.Priority,
-		TargetDate: td, Budget: b.Budget,
+		TargetDate: td, Budget: b.Budget, EntityIDs: b.EntityIDs,
 	}, nil
 }
 

@@ -86,7 +86,7 @@ frontend/layers/custom/             Nuxt layer: pages/x/*, components, composabl
 API surface (all under `/api/v1/x`, snake_case JSON, authenticated like upstream unless noted):
 `GET /ping`; projects: `GET|POST /projects`, `GET|PUT|DELETE /projects/{id}`, `POST /projects/{id}/steps`,
 `PUT|DELETE /projects/{id}/steps/{stepId}`, `PATCH /projects/{id}/steps/order`, `POST /projects/{id}/steps/{stepId}/complete`,
-`PUT /projects/{id}/entities`, `GET /entities/{entityId}/projects`; Google: `GET /gcal/status`, `POST /gcal/connect`,
+`PUT /projects/{id}/entities`, `GET /entities/{entityId}/projects` (project create/update also accept optional `entity_ids`); Google: `GET /gcal/status`, `POST /gcal/connect`,
 `GET /gcal/calendars`, `PUT /gcal/settings`, `POST /gcal/disconnect`, `POST /gcal/sync`, `GET /gcal/callback` (no bearer, signed state);
 ICS: `GET|POST|DELETE /calendar/feed`, `GET /calendar/{token}.ics` (no auth, token only).
 

@@ -99,6 +99,12 @@ Pages `/x/projects` and `/x/projects/[id]` per PLAN §6. Use existing shadcn com
 
 **Status (2026-11-28):** done (stacked on P3). `customItemTabs` returns one "Projects" tab (`x.projects.item_tab.title`) after Maintenance; the seam spread already existed, so no new seam. The tab page lists linked projects with `ProjectCard` and has "New project for this item", which creates the project and then links the item with `setProjectEntities` (if linking fails the user gets a toast and still lands on the project page). The complete dialog already defaulted the toggle on when the step has an item (P3's `StepCompleteDialog`), so no change was needed there. Verified in Playwright against a real backend on Postgres: the tab shows the linked project, a new project from the tab opens already linked to the item, the toggle is checked by default, and completing the step created "Install 10GbE NIC" (cost 80, "From project: …") on the item's Maintenance tab. Note that upstream's Maintenance tab defaults to the "Scheduled" filter, so a completed entry appears under "Completed" or "Both". Screenshots are in `.fork/screenshots/p4/`.
 
+### [x] P5 · `entity_ids` on project create/update (issue #14)
+API clients (Gibson sync, agents) couldn't link a project to an item: `ProjectBody` had no `entity_ids` and the decoder rejects unknown fields, so only the separate `PUT /projects/{id}/entities` call (which the UI uses) could link.
+
+**Status (2026-12-01):** done. `POST /projects` and `PUT /projects/{id}` take optional `entity_ids` (`ProjectInput.EntityIDs *[]uuid.UUID`, handled in the service; the repo ignores it). Omitted or `null`: no links on create, links unchanged on update. A list replaces the links with exactly that set; `[]` clears them. Every ID is checked against the caller's group **before** anything is written, so an unknown or other-group item is a 400 with no project created and no fields changed; another group's project is still a 404. If writing the links fails after a create, the new project is deleted again (detached context, like `release`). The calendar notifier fires once per successful write. `XProjectInput` in the TS client gained `entity_ids?`. Tests: `backend/app/api/x_projects_links_test.go` (`TestCustomProjectsEntityIDs*`). No migration.
+- Checks: written without a local Go toolchain (SAL-DESKTOP has none); BE, BE-PG, FE and SEAM run in x-ci on the PR.
+
 ---
 
 ## Phase G — Google Calendar
