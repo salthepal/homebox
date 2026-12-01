@@ -129,24 +129,69 @@ func (s *Service) one(ctx context.Context, gid uuid.UUID, p Project) (View, erro
 	return vs[0], nil
 }
 
-// Create creates a project.
+// Create creates a project. When in.EntityIDs is set, every item is checked against the
+// group before anything is written, so a bad ID leaves no project behind; the links are
+// written right after the project, and if that fails the new project is deleted again.
 func (s *Service) Create(ctx context.Context, gid uuid.UUID, in ProjectInput) (View, error) {
+	if in.EntityIDs != nil {
+		if err := s.requireEntities(ctx, gid, *in.EntityIDs); err != nil {
+			return View{}, err
+		}
+	}
 	p, err := s.repo.CreateProject(ctx, gid, in)
 	if err != nil {
 		return View{}, err
 	}
+	if in.EntityIDs == nil || len(*in.EntityIDs) == 0 {
+		s.changed(gid)
+		return s.one(ctx, gid, p)
+	}
+	if err := s.repo.ReplaceEntities(ctx, gid, p.ID, *in.EntityIDs); err != nil {
+		s.discard(gid, p.ID)
+		return View{}, err
+	}
 	s.changed(gid)
-	return s.one(ctx, gid, p)
+	return s.Get(ctx, gid, p.ID)
 }
 
-// Update replaces a project's editable fields.
+// discard deletes a project whose create didn't finish. It uses its own context: the
+// request context may be what failed.
+func (s *Service) discard(gid, pid uuid.UUID) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := s.repo.DeleteProject(ctx, gid, pid); err != nil {
+		log.Warn().Err(err).Msg("projects: failed to delete half-created project")
+	}
+}
+
+// Update replaces a project's editable fields. When in.EntityIDs is set, the project and
+// every item are checked first (so a missing project is 404 and a bad item is 400 with
+// nothing written), then the fields are updated and the links replaced.
 func (s *Service) Update(ctx context.Context, gid, id uuid.UUID, in ProjectInput) (View, error) {
+	if in.EntityIDs != nil {
+		if _, err := s.repo.GetProject(ctx, gid, id); err != nil {
+			return View{}, err
+		}
+		if err := s.requireEntities(ctx, gid, *in.EntityIDs); err != nil {
+			return View{}, err
+		}
+	}
 	p, err := s.repo.UpdateProject(ctx, gid, id, in)
 	if err != nil {
 		return View{}, err
 	}
-	s.changed(gid) // the project name and status show on its step events
-	return s.one(ctx, gid, p)
+	if in.EntityIDs == nil {
+		s.changed(gid) // the project name and status show on its step events
+		return s.one(ctx, gid, p)
+	}
+	if err := s.repo.ReplaceEntities(ctx, gid, id, *in.EntityIDs); err != nil {
+		// The field update already committed (only a DB failure gets here), so the
+		// calendar still has to hear about it.
+		s.changed(gid)
+		return View{}, err
+	}
+	s.changed(gid)
+	return s.Get(ctx, gid, id)
 }
 
 // Delete deletes a project.

@@ -117,6 +117,8 @@ export type XProjectInput = {
   priority: number;
   target_date: string | null;
   budget: number | null;
+  /** Omit to keep current links on update (none on create); a list replaces them. */
+  entity_ids?: string[];
 };
 
 export type XStepInput = {

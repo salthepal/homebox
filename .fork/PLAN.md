@@ -102,7 +102,7 @@ A project ("Upgrade NAS to 10GbE") is an ordered checklist of steps, linked to o
 - Index `x_projects(group_id, status)`.
 
 **API** (`/api/v1/x`, userMW)
-- `GET/POST /projects`, `GET/PUT/DELETE /projects/{id}`
+- `GET/POST /projects`, `GET/PUT/DELETE /projects/{id}` (create/update take optional `entity_ids`: omitted keeps links, a list replaces them; P5)
 - `POST /projects/{id}/steps`, `PUT/DELETE /projects/{id}/steps/{stepId}`, `PATCH /projects/{id}/steps/order` (body: ordered step IDs)
 - `POST /projects/{id}/steps/{stepId}/complete` (body: `{actual_cost?, log_as_maintenance?}`)
 - `PUT /projects/{id}/entities` (replace links), `GET /entities/{entityId}/projects`
