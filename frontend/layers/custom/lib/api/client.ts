@@ -101,6 +101,20 @@ export type XProject = {
   all_steps_complete: boolean;
 };
 
+export type XProjectSort = "created" | "updated" | "name" | "priority" | "target_date";
+
+export type XProjectListParams = {
+  /** Case-insensitive match on name or description. */
+  q?: string;
+  /** Any of these statuses; empty = all. */
+  status?: XProjectStatus[];
+  /** Only projects linked to this item. */
+  entity_id?: string;
+  sort?: XProjectSort;
+  /** false = `steps` is [] (progress and cost totals still count every step). */
+  include_steps?: boolean;
+};
+
 export type XProjectInput = {
   name: string;
   description: string;
@@ -159,8 +173,14 @@ export class CustomApi extends BaseAPI {
   }
 
   // -- projects --
-  listProjects(status?: XProjectStatus) {
-    return this.http.get<XProject[]>({ url: route("/x/projects", status ? { status } : {}) });
+  listProjects(p: XProjectListParams = {}) {
+    const params: Record<string, string | string[]> = {};
+    if (p.q?.trim()) params.q = p.q.trim();
+    if (p.status?.length) params.status = p.status;
+    if (p.entity_id) params.entity_id = p.entity_id;
+    if (p.sort) params.sort = p.sort;
+    if (p.include_steps === false) params.include_steps = "false";
+    return this.http.get<XProject[]>({ url: route("/x/projects", params) });
   }
 
   getProject(id: string) {

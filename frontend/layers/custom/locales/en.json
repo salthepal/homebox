@@ -126,7 +126,21 @@
         "new": "New project for this item",
         "empty": "No projects linked to this item yet."
       },
-      "progress_label": "Progress"
+      "progress_label": "Progress",
+      "board": {
+        "search": "Search projects",
+        "status_filter": "Filter by status",
+        "sort": "Sort by",
+        "sort_by": {
+          "priority": "Priority",
+          "target_date": "Target date",
+          "updated": "Recently updated",
+          "name": "Name",
+          "created": "Newest"
+        },
+        "no_matches": "No projects match these filters.",
+        "clear": "Clear filters"
+      }
     },
     "calendar": {
       "title": "Google Calendar",

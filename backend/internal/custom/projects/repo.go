@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -101,23 +102,89 @@ func (r *Repo) GetProject(ctx context.Context, gid, id uuid.UUID) (Project, erro
 
 // ListProjects returns the group's projects (steps and links loaded), newest first.
 func (r *Repo) ListProjects(ctx context.Context, gid uuid.UUID, f ListFilter) ([]Project, error) {
+	if err := validateListFilter(f); err != nil {
+		return nil, err
+	}
 	q := r.ent.XProject.Query().
 		Where(xproject.GroupID(gid)).
 		WithSteps(func(q *xent.XProjectStepQuery) {
 			q.Order(xprojectstep.ByPosition(), xprojectstep.ByCreatedAt())
 		}).
-		Order(xent.Desc(xproject.FieldCreatedAt))
-	if f.Status != "" {
-		if !validProjectStatus(f.Status) {
-			return nil, fmt.Errorf("%w: status %q", ErrInvalid, f.Status)
+		Order(xent.Desc(xproject.FieldCreatedAt), xent.Asc(xproject.FieldID))
+	if len(f.Statuses) > 0 {
+		st := make([]xproject.Status, len(f.Statuses))
+		for i, s := range f.Statuses {
+			st[i] = xproject.Status(s)
 		}
-		q.Where(xproject.StatusEQ(xproject.Status(f.Status)))
+		q.Where(xproject.StatusIn(st...))
+	}
+	if text := strings.TrimSpace(f.Q); text != "" {
+		q.Where(xproject.Or(xproject.NameContainsFold(text), xproject.DescriptionContainsFold(text)))
+	}
+	if f.EntityID != nil {
+		ids, err := r.projectIDsForEntity(ctx, *f.EntityID)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) == 0 {
+			return []Project{}, nil
+		}
+		q.Where(xproject.IDIn(ids...))
 	}
 	rows, err := q.All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return r.withLinks(ctx, rows)
+	out, err := r.withLinks(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	sortProjects(out, f.Sort)
+	return out, nil
+}
+
+func validateListFilter(f ListFilter) error {
+	for _, s := range f.Statuses {
+		if !validProjectStatus(s) {
+			return fmt.Errorf("%w: status %q", ErrInvalid, s)
+		}
+	}
+	if len(f.Q) > maxQuery {
+		return fmt.Errorf("%w: q is longer than %d bytes", ErrInvalid, maxQuery)
+	}
+	switch f.Sort {
+	case "", SortCreated, SortUpdated, SortName, SortPriority, SortTargetDate:
+		return nil
+	}
+	return fmt.Errorf("%w: sort must be one of created, updated, name, priority, target_date", ErrInvalid)
+}
+
+// sortProjects orders ps (already newest first) by the requested key. The sort is stable, so
+// ties keep the newest-first order. Sorting in Go keeps both dialects identical (NULL
+// ordering and case folding differ between SQLite and Postgres).
+func sortProjects(ps []Project, by string) {
+	var less func(a, b Project) bool
+	switch by {
+	case SortUpdated:
+		less = func(a, b Project) bool { return a.UpdatedAt.After(b.UpdatedAt) }
+	case SortName:
+		less = func(a, b Project) bool { return strings.ToLower(a.Name) < strings.ToLower(b.Name) }
+	case SortPriority:
+		less = func(a, b Project) bool { return a.Priority > b.Priority }
+	case SortTargetDate:
+		less = func(a, b Project) bool {
+			switch {
+			case a.TargetDate == nil:
+				return false
+			case b.TargetDate == nil:
+				return true
+			}
+			return a.TargetDate.Before(*b.TargetDate)
+		}
+	default:
+		return
+	}
+	sort.SliceStable(ps, func(i, j int) bool { return less(ps[i], ps[j]) })
 }
 
 func (r *Repo) withLinks(ctx context.Context, rows []*xent.XProject) ([]Project, error) {
@@ -637,6 +704,11 @@ func (r *Repo) ReplaceEntities(ctx context.Context, gid, pid uuid.UUID, entityID
 
 // ListByEntity returns the group's projects linked to an item.
 func (r *Repo) ListByEntity(ctx context.Context, gid, entityID uuid.UUID) ([]Project, error) {
+	return r.ListProjects(ctx, gid, ListFilter{EntityID: &entityID})
+}
+
+// projectIDsForEntity returns the IDs of projects linked to an item (any group; callers scope).
+func (r *Repo) projectIDsForEntity(ctx context.Context, entityID uuid.UUID) ([]uuid.UUID, error) {
 	rs, err := r.db.QueryContext(ctx,
 		"SELECT project_id FROM x_project_entities WHERE entity_id = "+r.ph(1), entityID)
 	if err != nil {
@@ -651,23 +723,7 @@ func (r *Repo) ListByEntity(ctx context.Context, gid, entityID uuid.UUID) ([]Pro
 		}
 		ids = append(ids, id)
 	}
-	if err := rs.Err(); err != nil {
-		return nil, err
-	}
-	if len(ids) == 0 {
-		return []Project{}, nil
-	}
-	rows, err := r.ent.XProject.Query().
-		Where(xproject.IDIn(ids...), xproject.GroupID(gid)).
-		WithSteps(func(q *xent.XProjectStepQuery) {
-			q.Order(xprojectstep.ByPosition(), xprojectstep.ByCreatedAt())
-		}).
-		Order(xent.Desc(xproject.FieldCreatedAt)).
-		All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return r.withLinks(ctx, rows)
+	return ids, rs.Err()
 }
 
 func (r *Repo) entityIDs(ctx context.Context, projectIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {

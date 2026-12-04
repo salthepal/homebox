@@ -53,7 +53,15 @@ Proves routing, auth, tenant and the custom DB. Response:
 `status` is one of `todo|doing|blocked|done|skipped`.
 
 ### GET /api/v1/x/projects
-Lists the group's projects (with steps), newest first. Query: `status=<status>` (optional). Response: `[Project]`.
+Lists the group's projects. Every query parameter is optional:
+- `q`: name or description contains it, ignoring case (at most 255 bytes; `%` and `_` are literal).
+- `status`: repeatable (`status=idea&status=planning`) or comma-separated (`status=idea,planning`); any of them.
+- `entity_id`: only projects linked to this item.
+- `sort`: `created` (default, newest first), `updated` (most recently changed first), `name` (A–Z, ignoring case),
+  `priority` (urgent first) or `target_date` (soonest first, none last). Ties are newest first.
+- `include_steps=false`: `steps` is `[]`, but `progress` and the cost totals still count every step (the board uses this).
+
+An unknown status or sort, a bad `entity_id` or `include_steps` value is a 400. Response: `[Project]`.
 
 ### POST /api/v1/x/projects
 Creates a project. Body:

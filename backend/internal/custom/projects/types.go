@@ -107,10 +107,29 @@ type StepInput struct {
 	LogAsMaintenance bool
 }
 
-// ListFilter narrows ListProjects. Empty Status means all statuses.
+// ListFilter narrows and orders ListProjects. The zero value lists every project, newest first.
 type ListFilter struct {
-	Status string
+	// Statuses keeps projects in any of these statuses; empty means all.
+	Statuses []string
+	// Q keeps projects whose name or description contains it, ignoring case.
+	Q string
+	// EntityID keeps projects linked to this item.
+	EntityID *uuid.UUID
+	// Sort is one of the Sort* values; "" means SortCreated.
+	Sort string
 }
+
+// List orders (ListFilter.Sort). Ties fall back to newest first, then ID, so pages are stable.
+const (
+	SortCreated    = "created"     // newest first
+	SortUpdated    = "updated"     // most recently changed first
+	SortName       = "name"        // A–Z, ignoring case
+	SortPriority   = "priority"    // urgent first
+	SortTargetDate = "target_date" // soonest first, projects without one last
+)
+
+// maxQuery caps the search text.
+const maxQuery = 255
 
 // StepCompletion is applied by CompleteStep.
 type StepCompletion struct {
