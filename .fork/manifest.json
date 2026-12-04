@@ -173,13 +173,56 @@
       "auth": "user",
       "file": "backend/internal/custom/api/projects.go",
       "summary": "Complete step, optionally log maintenance on its item"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/recurring",
+      "auth": "user",
+      "file": "backend/internal/custom/api/recurring.go",
+      "summary": "List recurring maintenance schedules (all, or one item's with ?entity_id=)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/x/recurring",
+      "auth": "user",
+      "file": "backend/internal/custom/api/recurring.go",
+      "summary": "Create a schedule and its first open maintenance entry"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/x/recurring/{id}",
+      "auth": "user",
+      "file": "backend/internal/custom/api/recurring.go",
+      "summary": "Delete a schedule and its open entry (?keep_entry=true keeps it)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/recurring/{id}",
+      "auth": "user",
+      "file": "backend/internal/custom/api/recurring.go",
+      "summary": "Get one schedule"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/x/recurring/{id}",
+      "auth": "user",
+      "file": "backend/internal/custom/api/recurring.go",
+      "summary": "Replace a schedule's fields (pause/resume via active); replaces the open entry"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/x/recurring/{id}/skip",
+      "auth": "user",
+      "file": "backend/internal/custom/api/recurring.go",
+      "summary": "Drop the open entry and schedule the following due date"
     }
   ],
   "migrations": [
     "00001_x_init.sql",
     "00002_x_projects.sql",
     "00003_x_gcal.sql",
-    "00004_x_ics.sql"
+    "00004_x_ics.sql",
+    "00005_x_maintenance_schedules.sql"
   ],
   "tables": [
     {
@@ -209,6 +252,10 @@
     {
       "name": "x_ics_feeds",
       "migration": "00004_x_ics.sql"
+    },
+    {
+      "name": "x_maintenance_schedules",
+      "migration": "00005_x_maintenance_schedules.sql"
     }
   ],
   "env": [
@@ -263,6 +310,16 @@
       "name": "x-projects-sweep",
       "interval": "24h",
       "purpose": "Drop links and step references to deleted items or maintenance entries"
+    },
+    {
+      "name": "x-recurring",
+      "interval": "1h",
+      "purpose": "Keep one open entry per active schedule; remove schedules of deleted items and groups"
+    },
+    {
+      "name": "x-recurring-queue",
+      "interval": "continuous",
+      "purpose": "Debounced per-group recurring pass after maintenance entries change (ent hook)"
     }
   ],
   "seams": [
@@ -273,16 +330,20 @@
   "frontend": {
     "pages": [
       "/item/[id]/projects",
+      "/item/[id]/recurring",
       "/x/calendar",
       "/x/projects",
-      "/x/projects/[id]"
+      "/x/projects/[id]",
+      "/x/recurring"
     ],
     "nav": [
       "/x/projects",
-      "/x/calendar"
+      "/x/calendar",
+      "/x/recurring"
     ],
     "item_tabs": [
-      "x-projects"
+      "x-projects",
+      "x-recurring"
     ]
   }
 }

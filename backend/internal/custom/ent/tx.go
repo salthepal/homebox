@@ -18,6 +18,8 @@ type Tx struct {
 	XGcalLink *XGcalLinkClient
 	// XIcsFeed is the client for interacting with the XIcsFeed builders.
 	XIcsFeed *XIcsFeedClient
+	// XMaintenanceSchedule is the client for interacting with the XMaintenanceSchedule builders.
+	XMaintenanceSchedule *XMaintenanceScheduleClient
 	// XMeta is the client for interacting with the XMeta builders.
 	XMeta *XMetaClient
 	// XProject is the client for interacting with the XProject builders.
@@ -158,6 +160,7 @@ func (tx *Tx) init() {
 	tx.XGcalConnection = NewXGcalConnectionClient(tx.config)
 	tx.XGcalLink = NewXGcalLinkClient(tx.config)
 	tx.XIcsFeed = NewXIcsFeedClient(tx.config)
+	tx.XMaintenanceSchedule = NewXMaintenanceScheduleClient(tx.config)
 	tx.XMeta = NewXMetaClient(tx.config)
 	tx.XProject = NewXProjectClient(tx.config)
 	tx.XProjectStep = NewXProjectStepClient(tx.config)

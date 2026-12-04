@@ -209,3 +209,48 @@ project steps, mapped exactly like Google Calendar sync:
 - Supports `ETag`/`If-None-Match` (304). Every response carries `Cache-Control: no-store`.
 - Rate limit: 60/min per client IP, then 429.
 - An unknown, revoked or orphaned token is a bare 404.
+
+## Recurring maintenance
+
+A schedule keeps **exactly one open upstream scheduled maintenance entry** on an item. When that entry is
+completed (on the item's maintenance page, the API, or anywhere else), the next one is created: the ent hook
+queues the group (2 s debounce) and the hourly `x-recurring` pass catches anything missed. Google Calendar
+sync and the ICS feed show these entries like any other maintenance. Completed entries are never touched.
+
+- `anchor: "completion"` (default): next due = completion date + interval.
+- `anchor: "fixed"`: next due = the next date of the series (from the first due date) after both the due
+  date and the completion. Month and year steps clamp to the month's end without drifting (Jan 31 → Feb 28 → Mar 31).
+- An open entry deleted by hand counts as a skip. A deleted item removes its schedules (hourly pass).
+- The open entry's description is the schedule's notes plus a `Recurring: every N units` line.
+
+Schedule JSON: `{"id", "entity_id", "entity_name", "name", "description", "est_cost", "interval_n",
+"interval_unit", "anchor", "summary", "next_date", "current_entry_id", "last_completed_date", "active",
+"created_at", "updated_at"}`. `entity_name` is `""` once the item is gone; `summary` is English ("every 3 months").
+
+Body (create and full-replace update), strict:
+`{"entity_id", "name", "description", "est_cost", "interval_n", "interval_unit", "anchor", "next_date", "active"}`.
+- Required: `entity_id` (an item of the caller's group), `name` (≤ 255 bytes), `interval_n` (1–999),
+  `interval_unit` (`day|week|month|year`), `next_date` (`YYYY-MM-DD`, the first/next due date).
+- `description` ≤ 2000 bytes; `est_cost` like project money; `anchor` defaults to `completion`.
+- `active` omitted = `true` on create, unchanged on update. `false` pauses: the open entry is removed.
+
+### GET /api/v1/x/recurring
+Any member. Query `entity_id` (UUID) for one item's schedules. Ordered by `next_date`, then name.
+
+### POST /api/v1/x/recurring
+Any member. Response: **201** with the schedule; its first entry already exists (`current_entry_id`).
+
+### GET /api/v1/x/recurring/{id}
+Any member. Another group's schedule is 404.
+
+### PUT /api/v1/x/recurring/{id}
+Any member. A pending completion is processed first, then the open entry is replaced with one carrying the
+new values (or removed when paused). Response: the schedule.
+
+### DELETE /api/v1/x/recurring/{id}
+Any member. Removes the schedule and its open entry; `?keep_entry=true` keeps the entry. Response: **204**.
+
+### POST /api/v1/x/recurring/{id}/skip
+Any member. Removes the open entry and moves `next_date` on by one interval (fixed: the next date of the
+series). Response: the schedule.
+

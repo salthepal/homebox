@@ -2,7 +2,8 @@
   "x": {
     "menu": {
       "projects": "Projects",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "recurring": "Recurring"
     },
     "projects": {
       "title": "Projects",
@@ -223,6 +224,82 @@
     },
     "common": {
       "failed": "Something went wrong. Try again."
+    },
+    "recurring": {
+      "title": "Recurring maintenance",
+      "subtitle": "Schedules keep one upcoming maintenance entry on an item. When it's done, the next one is created.",
+      "item_tab": "Recurring",
+      "item_hint": "Each schedule keeps one upcoming entry in this item's maintenance log.",
+      "new": "New schedule",
+      "edit": "Edit schedule",
+      "empty": "No recurring maintenance yet.",
+      "empty_item": "No recurring maintenance for this item yet.",
+      "load_error": "Couldn't load the schedules.",
+      "item_gone": "Deleted item",
+      "next": "Next due",
+      "repeats": "Repeats",
+      "last_done": "Last done",
+      "every_one": "Every {unit}",
+      "every_n": "Every {n} {unit}",
+      "units": {
+        "day": "day",
+        "week": "week",
+        "month": "month",
+        "year": "year"
+      },
+      "units_plural": {
+        "day": "days",
+        "week": "weeks",
+        "month": "months",
+        "year": "years"
+      },
+      "anchors": {
+        "completion": "From completion",
+        "fixed": "Fixed dates"
+      },
+      "anchor_hint": {
+        "completion": "The next due date is counted from the day the work is marked done.",
+        "fixed": "Due dates follow a fixed series (e.g. the 1st of every month), whenever the work is done."
+      },
+      "state": {
+        "overdue": "Overdue",
+        "soon": "Due soon",
+        "later": "Scheduled",
+        "paused": "Paused"
+      },
+      "form": {
+        "item": "Item",
+        "change_item": "Change",
+        "name": "Task",
+        "name_placeholder": "Replace furnace filter",
+        "description": "Notes",
+        "every": "Repeat every",
+        "unit": "Unit",
+        "first_date": "First due date",
+        "next_date": "Next due date",
+        "anchor": "Count from",
+        "est_cost": "Estimated cost",
+        "active": "Active (keep an upcoming entry)",
+        "create": "Create schedule",
+        "save": "Save schedule"
+      },
+      "actions": {
+        "edit": "Edit",
+        "skip": "Skip",
+        "pause": "Pause",
+        "resume": "Resume",
+        "delete": "Delete"
+      },
+      "skip_prompt": "Skip \"{name}\" due {date}? Its upcoming entry is removed and the next one is scheduled.",
+      "delete_prompt": "Delete the schedule \"{name}\"? Its upcoming maintenance entry is removed too; completed entries stay.",
+      "toast": {
+        "created": "Schedule created",
+        "saved": "Schedule saved",
+        "skipped": "Skipped to the next date",
+        "paused": "Schedule paused",
+        "resumed": "Schedule resumed",
+        "deleted": "Schedule deleted"
+      }
     }
   }
 }

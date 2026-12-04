@@ -15,5 +15,10 @@ export function customItemTabs(itemId: Readonly<Ref<string>>): CustomItemTab[] {
       name: "x.projects.item_tab.title",
       to: `/item/${itemId.value}/projects`,
     },
+    {
+      id: "x-recurring",
+      name: "x.recurring.item_tab",
+      to: `/item/${itemId.value}/recurring`,
+    },
   ];
 }

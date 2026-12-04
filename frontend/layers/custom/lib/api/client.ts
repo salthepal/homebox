@@ -145,6 +145,47 @@ export type XCompleteStepInput = {
   date?: string;
 };
 
+// ---- Recurring maintenance (X8) -------------------------------------------------------
+export type XRecurringUnit = "day" | "week" | "month" | "year";
+/** completion: next due = done + interval. fixed: keep the series (the 1st of every month). */
+export type XRecurringAnchor = "completion" | "fixed";
+
+export type XRecurring = {
+  id: string;
+  entity_id: string;
+  /** "" when the item no longer exists (the hourly pass then removes the schedule). */
+  entity_name: string;
+  name: string;
+  description: string;
+  est_cost: number | null;
+  interval_n: number;
+  interval_unit: XRecurringUnit;
+  anchor: XRecurringAnchor;
+  /** English summary, e.g. "every 3 months" (the UI formats its own). */
+  summary: string;
+  /** "YYYY-MM-DD": the open maintenance entry's scheduled date. */
+  next_date: string;
+  /** The open upstream maintenance entry, if any (none while paused). */
+  current_entry_id: string | null;
+  last_completed_date: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type XRecurringInput = {
+  entity_id: string;
+  name: string;
+  description: string;
+  est_cost: number | null;
+  interval_n: number;
+  interval_unit: XRecurringUnit;
+  anchor: XRecurringAnchor;
+  next_date: string;
+  /** Omit to keep the current value on update (true on create). */
+  active?: boolean;
+};
+
 // ---- Client ---------------------------------------------------------------------------
 export class CustomApi extends BaseAPI {
   // ---- Google Calendar (G1) ----
@@ -234,6 +275,29 @@ export class CustomApi extends BaseAPI {
 
   projectsForEntity(entity_id: string) {
     return this.http.get<XProject[]>({ url: route(`/x/entities/${entity_id}/projects`) });
+  }
+
+  // ---- Recurring maintenance (X8) ----
+  listRecurring(entity_id?: string) {
+    return this.http.get<XRecurring[]>({ url: route("/x/recurring", entity_id ? { entity_id } : {}) });
+  }
+
+  createRecurring(body: XRecurringInput) {
+    return this.http.post<XRecurringInput, XRecurring>({ url: route("/x/recurring"), body });
+  }
+
+  updateRecurring(id: string, body: XRecurringInput) {
+    return this.http.put<XRecurringInput, XRecurring>({ url: route(`/x/recurring/${id}`), body });
+  }
+
+  /** keepEntry keeps the open maintenance entry; completed entries always stay. */
+  deleteRecurring(id: string, keepEntry = false) {
+    return this.http.delete<void>({ url: route(`/x/recurring/${id}`, keepEntry ? { keep_entry: "true" } : {}) });
+  }
+
+  /** Drops the open entry and moves to the following due date. */
+  skipRecurring(id: string) {
+    return this.http.post<undefined, XRecurring>({ url: route(`/x/recurring/${id}/skip`) });
   }
 
   // ---- Google Calendar sync (G2) ----

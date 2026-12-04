@@ -10,6 +10,7 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xgcalconnection"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xgcallink"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xicsfeed"
+	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xmaintenanceschedule"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xmeta"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xproject"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xprojectstep"
@@ -91,6 +92,66 @@ func init() {
 	xicsfeedDescCreatedAt := xicsfeedFields[3].Descriptor()
 	// xicsfeed.DefaultCreatedAt holds the default value on creation for the created_at field.
 	xicsfeed.DefaultCreatedAt = xicsfeedDescCreatedAt.Default.(func() time.Time)
+	xmaintenancescheduleFields := schema.XMaintenanceSchedule{}.Fields()
+	_ = xmaintenancescheduleFields
+	// xmaintenancescheduleDescName is the schema descriptor for name field.
+	xmaintenancescheduleDescName := xmaintenancescheduleFields[3].Descriptor()
+	// xmaintenanceschedule.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	xmaintenanceschedule.NameValidator = func() func(string) error {
+		validators := xmaintenancescheduleDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// xmaintenancescheduleDescDescription is the schema descriptor for description field.
+	xmaintenancescheduleDescDescription := xmaintenancescheduleFields[4].Descriptor()
+	// xmaintenanceschedule.DefaultDescription holds the default value on creation for the description field.
+	xmaintenanceschedule.DefaultDescription = xmaintenancescheduleDescDescription.Default.(string)
+	// xmaintenancescheduleDescIntervalN is the schema descriptor for interval_n field.
+	xmaintenancescheduleDescIntervalN := xmaintenancescheduleFields[6].Descriptor()
+	// xmaintenanceschedule.IntervalNValidator is a validator for the "interval_n" field. It is called by the builders before save.
+	xmaintenanceschedule.IntervalNValidator = func() func(int) error {
+		validators := xmaintenancescheduleDescIntervalN.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(interval_n int) error {
+			for _, fn := range fns {
+				if err := fn(interval_n); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// xmaintenancescheduleDescActive is the schema descriptor for active field.
+	xmaintenancescheduleDescActive := xmaintenancescheduleFields[13].Descriptor()
+	// xmaintenanceschedule.DefaultActive holds the default value on creation for the active field.
+	xmaintenanceschedule.DefaultActive = xmaintenancescheduleDescActive.Default.(bool)
+	// xmaintenancescheduleDescCreatedAt is the schema descriptor for created_at field.
+	xmaintenancescheduleDescCreatedAt := xmaintenancescheduleFields[14].Descriptor()
+	// xmaintenanceschedule.DefaultCreatedAt holds the default value on creation for the created_at field.
+	xmaintenanceschedule.DefaultCreatedAt = xmaintenancescheduleDescCreatedAt.Default.(func() time.Time)
+	// xmaintenancescheduleDescUpdatedAt is the schema descriptor for updated_at field.
+	xmaintenancescheduleDescUpdatedAt := xmaintenancescheduleFields[15].Descriptor()
+	// xmaintenanceschedule.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	xmaintenanceschedule.DefaultUpdatedAt = xmaintenancescheduleDescUpdatedAt.Default.(func() time.Time)
+	// xmaintenanceschedule.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	xmaintenanceschedule.UpdateDefaultUpdatedAt = xmaintenancescheduleDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// xmaintenancescheduleDescID is the schema descriptor for id field.
+	xmaintenancescheduleDescID := xmaintenancescheduleFields[0].Descriptor()
+	// xmaintenanceschedule.DefaultID holds the default value on creation for the id field.
+	xmaintenanceschedule.DefaultID = xmaintenancescheduleDescID.Default.(func() uuid.UUID)
 	xmetaFields := schema.XMeta{}.Fields()
 	_ = xmetaFields
 	// xmetaDescValue is the schema descriptor for value field.

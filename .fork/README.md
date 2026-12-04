@@ -44,6 +44,12 @@ A read-only `.ics` URL of the group's maintenance schedule for any calendar app,
 creates, rotates or revokes it on `/x/calendar`; the token is stored hashed and shown once. At most 5000 events
 (completed within 365 days, scheduled within 2 years), `ETag`/304 support, rate-limited per IP.
 
+### Recurring maintenance
+"Replace the furnace filter every 3 months." A schedule keeps exactly one upcoming entry in an item's normal maintenance
+log; mark it done there and the next one appears (counted from the completion date, or on a fixed series such as the 1st
+of every month). Skip, pause, edit or delete from the *Recurring* tab on an item or the *Recurring* page (`/x/recurring`).
+Google Calendar and the ICS feed show the entries like any other maintenance.
+
 ## Configuration (environment variables)
 
 All custom settings use the `HBOX_X_` prefix. Everything is optional; with nothing set Projects and the ICS feed work and
@@ -60,8 +66,8 @@ Upstream also needs `HBOX_AUTH_API_KEY_PEPPER` (at least 32 bytes) or the server
 
 ## Deploying (Unraid, Postgres)
 
-1. **Back up Postgres.** Custom migrations are forward-only. `00002` (projects), `00003` (Google Calendar) and `00004`
-   (ICS feed) are new relative to the first fork deploy. They live in their own version table (`x_goose_db_version`) and
+1. **Back up Postgres.** Custom migrations are forward-only. `00002` (projects), `00003` (Google Calendar), `00004`
+   (ICS feed) and `00005` (recurring maintenance) are new relative to the first fork deploy. They live in their own version table (`x_goose_db_version`) and
    never touch upstream tables.
 2. Pull `ghcr.io/salthepal/homebox:custom` (pin `:custom-<sha>` to hold a version) and add the variables above to the template.
 3. Google (once): follow [`REPO-SETUP.md`](REPO-SETUP.md) §7. The consent screen must be **In production**, or refresh tokens

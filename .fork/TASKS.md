@@ -328,10 +328,11 @@ before).
   Tests: `projects/list_test.go` (both DBs), `app/api/x_projects_list_test.go`, vitest for the URL helpers.
   Checked in Playwright; screenshots in `.fork/screenshots/x7/`.
 
-### [ ] X8 · Recurring maintenance
+### [x] X8 · Recurring maintenance
 - `x_maintenance_schedules` (migration `00005`): every N days/weeks/months/years, anchored on completion or fixed.
 - Each active schedule keeps exactly one open upstream scheduled maintenance entry and creates the next one when it is completed.
-- Triggers: ent hook + hourly task + daily orphan sweep.
+- Triggers: ent hook (debounced queue) + hourly `x-recurring` pass, which also removes schedules of deleted items and groups.
+- **Back up Postgres before deploying:** migration `00005` is forward-only.
 - API `/recurring`, an item tab "Recurring", and a `/x/recurring` page.
 
 ### [ ] X9 · Tailscale-only deploy alignment

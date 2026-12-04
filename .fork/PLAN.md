@@ -171,7 +171,7 @@ All of §6 and §7, plus the optional ICS feed, are implemented and merged into 
 the implementation is more specific than, or differs from, the plan. See [`README.md`](README.md) for the user-facing summary.
 
 - **Seams:** exactly the three in §4, unchanged (`main.go` call, nav spread, item-tabs spread). R6: no new dependencies; `go.mod`, `go.sum`, `package.json` untouched.
-- **Migrations** (own table `x_goose_db_version`, both dialects): `00001` meta, `00002` projects, `00003` Google Calendar, `00004` ICS feed.
+- **Migrations** (own table `x_goose_db_version`, both dialects): `00001` meta, `00002` projects, `00003` Google Calendar, `00004` ICS feed, `00005` recurring maintenance schedules (X8).
 - **`x_project_entities`** has no ent schema (its composite key has no upstream edge to model); the repo reads and writes it with plain SQL on the same `*sql.DB`. Deleting a project also deletes its steps and links explicitly, so cleanup does not depend on SQLite's foreign-key pragma.
 - **`x_gcal_connections`** gained a `broken` boolean (a revoked or expired token), used by the Reconnect state.
 - **`x_ics_feeds`** (new): one row per group, only the SHA-256 of the token is stored.
@@ -188,6 +188,10 @@ the implementation is more specific than, or differs from, the plan. See [`READM
   - `POST /gcal/sync` returns the partial result together with the error (502) when some events fail.
   - Step events: `📋` on the due date; none for `skipped` steps; done steps follow `include_completed`; a done step that logged a maintenance entry has no step event of its own (the maintenance event covers it); cancelled projects keep their done steps' events and drop the rest.
 - **ICS feed (§7 "Later / optional", built):** owner-only create/rotate/revoke, any member can read status (never the token); feed limited to 5000 events (completed within 365 days, scheduled within 2 years), `ETag`/304, `Cache-Control: no-store` on every response, per-IP rate limit with a capped bucket map. A token whose group no longer exists answers 404.
-- **Not built:** two-way sync via `events.watch`, recurring maintenance.
+- **Recurring maintenance (X8):** package `internal/custom/recurring`, table `x_maintenance_schedules` (no FKs to upstream, R4). Each
+  active schedule owns one open upstream scheduled entry (`current_entry_id`); compare-and-swap updates on that column plus a per-group
+  lock make concurrent passes (ent hook queue, hourly `x-recurring`, API writes) create the next entry exactly once. Wiring is in
+  `backend/app/api/x_recurring_register.go`. UI: item tab "Recurring" and `/x/recurring` (nav entry), both through the existing seams.
+- **Not built:** two-way sync via `events.watch`.
 - **CI note:** `x-ci` and `x-seam-guard` trigger only for PRs whose base is `custom`. A stacked PR (base = another feature branch) gets no checks until it is retargeted; if retargeting does not start them, run `x-ci` via *Run workflow* on the branch.
 

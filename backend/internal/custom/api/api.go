@@ -17,6 +17,7 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/gcal"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ics"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/projects"
+	"github.com/sysadminsmedia/homebox/backend/internal/custom/recurring"
 )
 
 // Deps are the dependencies shared by custom handlers.
@@ -27,6 +28,8 @@ type Deps struct {
 	Gcal gcal.Options
 
 	Projects *projects.Service // Feature 1 (P2)
+	// Recurring serves recurring maintenance schedules (X8); nil leaves the routes unmounted.
+	Recurring *recurring.Service
 	// GcalReconciler serves "Sync now" (POST /gcal/sync); nil means sync isn't wired.
 	GcalReconciler *gcal.Reconciler
 
@@ -50,6 +53,7 @@ func Mount(r chi.Router, chain *errchain.ErrChain, userMW []errchain.Middleware,
 	mountGcal(r, chain, userMW, d)
 	mountProjects(r, chain, userMW, d)
 	mountICS(r, chain, userMW, d)
+	mountRecurring(r, chain, userMW, d)
 }
 
 // PingResponse proves the custom stack end to end: routing, auth, tenant and custom DB.

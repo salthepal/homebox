@@ -19,6 +19,7 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xgcalconnection"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xgcallink"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xicsfeed"
+	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xmaintenanceschedule"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xmeta"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xproject"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xprojectstep"
@@ -35,6 +36,8 @@ type Client struct {
 	XGcalLink *XGcalLinkClient
 	// XIcsFeed is the client for interacting with the XIcsFeed builders.
 	XIcsFeed *XIcsFeedClient
+	// XMaintenanceSchedule is the client for interacting with the XMaintenanceSchedule builders.
+	XMaintenanceSchedule *XMaintenanceScheduleClient
 	// XMeta is the client for interacting with the XMeta builders.
 	XMeta *XMetaClient
 	// XProject is the client for interacting with the XProject builders.
@@ -55,6 +58,7 @@ func (c *Client) init() {
 	c.XGcalConnection = NewXGcalConnectionClient(c.config)
 	c.XGcalLink = NewXGcalLinkClient(c.config)
 	c.XIcsFeed = NewXIcsFeedClient(c.config)
+	c.XMaintenanceSchedule = NewXMaintenanceScheduleClient(c.config)
 	c.XMeta = NewXMetaClient(c.config)
 	c.XProject = NewXProjectClient(c.config)
 	c.XProjectStep = NewXProjectStepClient(c.config)
@@ -148,14 +152,15 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:             ctx,
-		config:          cfg,
-		XGcalConnection: NewXGcalConnectionClient(cfg),
-		XGcalLink:       NewXGcalLinkClient(cfg),
-		XIcsFeed:        NewXIcsFeedClient(cfg),
-		XMeta:           NewXMetaClient(cfg),
-		XProject:        NewXProjectClient(cfg),
-		XProjectStep:    NewXProjectStepClient(cfg),
+		ctx:                  ctx,
+		config:               cfg,
+		XGcalConnection:      NewXGcalConnectionClient(cfg),
+		XGcalLink:            NewXGcalLinkClient(cfg),
+		XIcsFeed:             NewXIcsFeedClient(cfg),
+		XMaintenanceSchedule: NewXMaintenanceScheduleClient(cfg),
+		XMeta:                NewXMetaClient(cfg),
+		XProject:             NewXProjectClient(cfg),
+		XProjectStep:         NewXProjectStepClient(cfg),
 	}, nil
 }
 
@@ -173,14 +178,15 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:             ctx,
-		config:          cfg,
-		XGcalConnection: NewXGcalConnectionClient(cfg),
-		XGcalLink:       NewXGcalLinkClient(cfg),
-		XIcsFeed:        NewXIcsFeedClient(cfg),
-		XMeta:           NewXMetaClient(cfg),
-		XProject:        NewXProjectClient(cfg),
-		XProjectStep:    NewXProjectStepClient(cfg),
+		ctx:                  ctx,
+		config:               cfg,
+		XGcalConnection:      NewXGcalConnectionClient(cfg),
+		XGcalLink:            NewXGcalLinkClient(cfg),
+		XIcsFeed:             NewXIcsFeedClient(cfg),
+		XMaintenanceSchedule: NewXMaintenanceScheduleClient(cfg),
+		XMeta:                NewXMetaClient(cfg),
+		XProject:             NewXProjectClient(cfg),
+		XProjectStep:         NewXProjectStepClient(cfg),
 	}, nil
 }
 
@@ -210,7 +216,8 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.XGcalConnection, c.XGcalLink, c.XIcsFeed, c.XMeta, c.XProject, c.XProjectStep,
+		c.XGcalConnection, c.XGcalLink, c.XIcsFeed, c.XMaintenanceSchedule, c.XMeta,
+		c.XProject, c.XProjectStep,
 	} {
 		n.Use(hooks...)
 	}
@@ -220,7 +227,8 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.XGcalConnection, c.XGcalLink, c.XIcsFeed, c.XMeta, c.XProject, c.XProjectStep,
+		c.XGcalConnection, c.XGcalLink, c.XIcsFeed, c.XMaintenanceSchedule, c.XMeta,
+		c.XProject, c.XProjectStep,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -235,6 +243,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.XGcalLink.mutate(ctx, m)
 	case *XIcsFeedMutation:
 		return c.XIcsFeed.mutate(ctx, m)
+	case *XMaintenanceScheduleMutation:
+		return c.XMaintenanceSchedule.mutate(ctx, m)
 	case *XMetaMutation:
 		return c.XMeta.mutate(ctx, m)
 	case *XProjectMutation:
@@ -642,6 +652,139 @@ func (c *XIcsFeedClient) mutate(ctx context.Context, m *XIcsFeedMutation) (Value
 		return (&XIcsFeedDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown XIcsFeed mutation op: %q", m.Op())
+	}
+}
+
+// XMaintenanceScheduleClient is a client for the XMaintenanceSchedule schema.
+type XMaintenanceScheduleClient struct {
+	config
+}
+
+// NewXMaintenanceScheduleClient returns a client for the XMaintenanceSchedule from the given config.
+func NewXMaintenanceScheduleClient(c config) *XMaintenanceScheduleClient {
+	return &XMaintenanceScheduleClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `xmaintenanceschedule.Hooks(f(g(h())))`.
+func (c *XMaintenanceScheduleClient) Use(hooks ...Hook) {
+	c.hooks.XMaintenanceSchedule = append(c.hooks.XMaintenanceSchedule, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `xmaintenanceschedule.Intercept(f(g(h())))`.
+func (c *XMaintenanceScheduleClient) Intercept(interceptors ...Interceptor) {
+	c.inters.XMaintenanceSchedule = append(c.inters.XMaintenanceSchedule, interceptors...)
+}
+
+// Create returns a builder for creating a XMaintenanceSchedule entity.
+func (c *XMaintenanceScheduleClient) Create() *XMaintenanceScheduleCreate {
+	mutation := newXMaintenanceScheduleMutation(c.config, OpCreate)
+	return &XMaintenanceScheduleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of XMaintenanceSchedule entities.
+func (c *XMaintenanceScheduleClient) CreateBulk(builders ...*XMaintenanceScheduleCreate) *XMaintenanceScheduleCreateBulk {
+	return &XMaintenanceScheduleCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *XMaintenanceScheduleClient) MapCreateBulk(slice any, setFunc func(*XMaintenanceScheduleCreate, int)) *XMaintenanceScheduleCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &XMaintenanceScheduleCreateBulk{err: fmt.Errorf("calling to XMaintenanceScheduleClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*XMaintenanceScheduleCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &XMaintenanceScheduleCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for XMaintenanceSchedule.
+func (c *XMaintenanceScheduleClient) Update() *XMaintenanceScheduleUpdate {
+	mutation := newXMaintenanceScheduleMutation(c.config, OpUpdate)
+	return &XMaintenanceScheduleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *XMaintenanceScheduleClient) UpdateOne(_m *XMaintenanceSchedule) *XMaintenanceScheduleUpdateOne {
+	mutation := newXMaintenanceScheduleMutation(c.config, OpUpdateOne, withXMaintenanceSchedule(_m))
+	return &XMaintenanceScheduleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *XMaintenanceScheduleClient) UpdateOneID(id uuid.UUID) *XMaintenanceScheduleUpdateOne {
+	mutation := newXMaintenanceScheduleMutation(c.config, OpUpdateOne, withXMaintenanceScheduleID(id))
+	return &XMaintenanceScheduleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for XMaintenanceSchedule.
+func (c *XMaintenanceScheduleClient) Delete() *XMaintenanceScheduleDelete {
+	mutation := newXMaintenanceScheduleMutation(c.config, OpDelete)
+	return &XMaintenanceScheduleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *XMaintenanceScheduleClient) DeleteOne(_m *XMaintenanceSchedule) *XMaintenanceScheduleDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *XMaintenanceScheduleClient) DeleteOneID(id uuid.UUID) *XMaintenanceScheduleDeleteOne {
+	builder := c.Delete().Where(xmaintenanceschedule.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &XMaintenanceScheduleDeleteOne{builder}
+}
+
+// Query returns a query builder for XMaintenanceSchedule.
+func (c *XMaintenanceScheduleClient) Query() *XMaintenanceScheduleQuery {
+	return &XMaintenanceScheduleQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeXMaintenanceSchedule},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a XMaintenanceSchedule entity by its id.
+func (c *XMaintenanceScheduleClient) Get(ctx context.Context, id uuid.UUID) (*XMaintenanceSchedule, error) {
+	return c.Query().Where(xmaintenanceschedule.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *XMaintenanceScheduleClient) GetX(ctx context.Context, id uuid.UUID) *XMaintenanceSchedule {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *XMaintenanceScheduleClient) Hooks() []Hook {
+	return c.hooks.XMaintenanceSchedule
+}
+
+// Interceptors returns the client interceptors.
+func (c *XMaintenanceScheduleClient) Interceptors() []Interceptor {
+	return c.inters.XMaintenanceSchedule
+}
+
+func (c *XMaintenanceScheduleClient) mutate(ctx context.Context, m *XMaintenanceScheduleMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&XMaintenanceScheduleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&XMaintenanceScheduleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&XMaintenanceScheduleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&XMaintenanceScheduleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown XMaintenanceSchedule mutation op: %q", m.Op())
 	}
 }
 
@@ -1079,10 +1222,11 @@ func (c *XProjectStepClient) mutate(ctx context.Context, m *XProjectStepMutation
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		XGcalConnection, XGcalLink, XIcsFeed, XMeta, XProject, XProjectStep []ent.Hook
+		XGcalConnection, XGcalLink, XIcsFeed, XMaintenanceSchedule, XMeta, XProject,
+		XProjectStep []ent.Hook
 	}
 	inters struct {
-		XGcalConnection, XGcalLink, XIcsFeed, XMeta, XProject,
+		XGcalConnection, XGcalLink, XIcsFeed, XMaintenanceSchedule, XMeta, XProject,
 		XProjectStep []ent.Interceptor
 	}
 )
