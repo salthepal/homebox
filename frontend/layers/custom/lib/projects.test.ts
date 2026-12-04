@@ -1,6 +1,16 @@
 import { describe, expect, test } from "vitest";
 import type { XProject } from "./api/client";
-import { formatMoney, localDay, projectCosts, projectProgress, safeHttpUrl, shouldPromptDone } from "./projects";
+import {
+  boardQueryToRoute,
+  formatMoney,
+  groupByStatus,
+  localDay,
+  parseBoardQuery,
+  projectCosts,
+  projectProgress,
+  safeHttpUrl,
+  shouldPromptDone,
+} from "./projects";
 
 describe("safeHttpUrl", () => {
   test("allows http and https", () => {
@@ -74,5 +84,42 @@ describe("localDay", () => {
   test("uses local date parts, zero-padded", () => {
     expect(localDay(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
     expect(localDay(new Date(2026, 11, 31, 0, 1))).toBe("2026-12-31");
+  });
+});
+
+describe("board query", () => {
+  test("parses and drops junk", () => {
+    expect(parseBoardQuery({})).toEqual({ q: "", statuses: [], sort: "priority" });
+    expect(parseBoardQuery({ q: "attic", status: "done,nope,idea,done", sort: "name" })).toEqual({
+      q: "attic",
+      statuses: ["done", "idea"],
+      sort: "name",
+    });
+    expect(parseBoardQuery({ sort: "random", status: ["planning"] })).toEqual({
+      q: "",
+      statuses: ["planning"],
+      sort: "priority",
+    });
+  });
+
+  test("round-trips and leaves defaults out", () => {
+    expect(boardQueryToRoute({ q: "  ", statuses: [], sort: "priority" })).toEqual({});
+    const route = boardQueryToRoute({ q: " fan ", statuses: ["done", "idea"], sort: "updated" });
+    expect(route).toEqual({ q: "fan", status: "idea,done", sort: "updated" });
+    expect(parseBoardQuery(route)).toEqual({ q: "fan", statuses: ["idea", "done"], sort: "updated" });
+  });
+});
+
+describe("groupByStatus", () => {
+  test("keeps the server's order within each column", () => {
+    const ps = [
+      { id: "1", status: "idea", priority: 0, name: "b" },
+      { id: "2", status: "done", priority: 3, name: "a" },
+      { id: "3", status: "idea", priority: 3, name: "a" },
+    ] as unknown as XProject[];
+    const g = groupByStatus(ps);
+    expect(g.idea.map(p => p.id)).toEqual(["1", "3"]);
+    expect(g.done.map(p => p.id)).toEqual(["2"]);
+    expect(g.planning).toEqual([]);
   });
 });
