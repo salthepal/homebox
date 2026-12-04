@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -28,8 +30,9 @@ const (
 	icsRateWindow = time.Minute
 )
 
-// Feed bounds: at most icsMaxEvents events (newest first), completed entries only from the
-// last icsCompletedDays days, scheduled ones up to icsScheduledYears years ahead.
+// Feed bounds: at most icsMaxEvents events (maintenance first, newest first, then project
+// steps), completed entries and done steps only from the last icsCompletedDays days,
+// scheduled entries and open steps up to icsScheduledYears years ahead.
 const (
 	icsMaxEvents      = 5000
 	icsCompletedDays  = 365
@@ -61,7 +64,9 @@ func mountICS(r chi.Router, chain *errchain.ErrChain, userMW []errchain.Middlewa
 	}
 	h := &icsHandlers{
 		store:   ics.NewStore(d.Ent),
+		gstore:  gcal.NewStore(d.Ent),
 		feed:    d.IcsFeed,
+		steps:   d.IcsSteps,
 		groups:  d.Groups,
 		baseURL: strings.TrimRight(d.Config.PublicBaseURL, "/"),
 		limiter: limiter,
@@ -77,7 +82,9 @@ func mountICS(r chi.Router, chain *errchain.ErrChain, userMW []errchain.Middlewa
 
 type icsHandlers struct {
 	store   *ics.Store
+	gstore  *gcal.Store
 	feed    IcsFeedSource
+	steps   gcal.StepLister
 	groups  Groups
 	baseURL string
 	limiter *ics.Limiter
@@ -184,26 +191,13 @@ func (h *icsHandlers) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	now := h.now()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	items, err := h.feed.ListForFeed(r.Context(), gid,
-		today.AddDate(0, 0, -icsCompletedDays), today.AddDate(icsScheduledYears, 0, 0), h.limit)
+	events, err := h.feedEvents(r.Context(), gid)
 	if err != nil {
-		log.Err(err).Msg("ics feed: listing maintenance failed")
+		log.Err(err).Str("group_id", gid.String()).Msg("ics feed: building events failed")
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	conn := gcal.Connection{IncludeCompleted: true, ReminderMinutes: feedReminderMinutes}
-	events := make([]ics.Event, 0, len(items))
-	for _, it := range items {
-		d, ok := gcal.MaintenanceDesired(it, conn, h.baseURL)
-		if !ok {
-			continue
-		}
-		if ev, ok := ics.FromDesired(d); ok {
-			events = append(events, ev)
-		}
-	}
+	now := h.now()
 
 	// The ETag covers the content only: DTSTAMP changes every request, so it is hashed with a
 	// fixed stamp. Unchanged feeds answer If-None-Match with 304 and no body.
@@ -220,6 +214,99 @@ func (h *icsHandlers) serve(w http.ResponseWriter, r *http.Request) {
 	if _, err := w.Write(ics.Render(ics.CalendarName, events, now)); err != nil && !errors.Is(err, http.ErrHandlerTimeout) {
 		log.Debug().Err(err).Msg("ics feed: write failed")
 	}
+}
+
+// feedOptions are the group's calendar options: the Google Calendar connection's
+// include_completed / include_project_steps when one exists, otherwise both on. The feed's
+// reminder is fixed (feedReminderMinutes).
+func (h *icsHandlers) feedOptions(ctx context.Context, gid uuid.UUID) (gcal.Connection, error) {
+	conn := gcal.Connection{IncludeCompleted: true, IncludeProjectSteps: true, ReminderMinutes: feedReminderMinutes}
+	c, err := h.gstore.GetConnection(ctx, gid)
+	switch {
+	case errors.Is(err, gcal.ErrNotConnected):
+	case err != nil:
+		return conn, err
+	default:
+		conn.IncludeCompleted, conn.IncludeProjectSteps = c.IncludeCompleted, c.IncludeProjectSteps
+	}
+	return conn, nil
+}
+
+// feedEvents maps the group's maintenance entries and project steps onto feed events, with
+// the same mapping (titles, icons, skip rules) as Google Calendar sync.
+func (h *icsHandlers) feedEvents(ctx context.Context, gid uuid.UUID) ([]ics.Event, error) {
+	conn, err := h.feedOptions(ctx, gid)
+	if err != nil {
+		return nil, err
+	}
+	now := h.now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	since, until := today.AddDate(0, 0, -icsCompletedDays), today.AddDate(icsScheduledYears, 0, 0)
+
+	items, err := h.feed.ListForFeed(ctx, gid, since, until, h.limit)
+	if err != nil {
+		return nil, fmt.Errorf("listing maintenance: %w", err)
+	}
+	events := make([]ics.Event, 0, len(items))
+	for _, it := range items {
+		d, ok := gcal.MaintenanceDesired(it, conn, h.baseURL)
+		if !ok {
+			continue
+		}
+		if ev, ok := ics.FromDesired(d); ok {
+			events = append(events, ev)
+		}
+	}
+
+	room := h.limit - len(events)
+	if h.steps == nil || room <= 0 {
+		return events, nil
+	}
+	all, err := h.steps.ListDueSteps(ctx, gid)
+	if err != nil {
+		return nil, fmt.Errorf("listing project steps: %w", err)
+	}
+	// Same windows as maintenance: open steps up to `until` (overdue ones stay), done steps
+	// only since `since`.
+	inWindow := all[:0]
+	for _, st := range all {
+		if st.DueDate.After(until) || (st.Done && st.DueDate.Before(since)) {
+			continue
+		}
+		inWindow = append(inWindow, st)
+	}
+	desired, err := gcal.StepProvider{Source: stepSlice(inWindow), BaseURL: h.baseURL}.Desired(ctx, gid, conn)
+	if err != nil {
+		return nil, err
+	}
+	steps := make([]ics.Event, 0, len(desired))
+	for _, d := range desired {
+		if ev, ok := ics.FromDesired(d); ok {
+			steps = append(steps, ev)
+		}
+	}
+	// Over the cap, keep the steps nearest to today.
+	if len(steps) > room {
+		sort.SliceStable(steps, func(i, j int) bool {
+			return absDays(steps[i].Start, today) < absDays(steps[j].Start, today)
+		})
+		steps = steps[:room]
+	}
+	return append(events, steps...), nil
+}
+
+// stepSlice serves already-loaded steps to gcal.StepProvider, so the feed applies the same
+// skip rules (include options, steps whose maintenance entry already shows the ✅).
+type stepSlice []gcal.StepItem
+
+func (s stepSlice) ListDueSteps(context.Context, uuid.UUID) ([]gcal.StepItem, error) { return s, nil }
+
+func absDays(a, b time.Time) time.Duration {
+	d := a.Sub(b)
+	if d < 0 {
+		return -d
+	}
+	return d
 }
 
 // etagMatches implements the weak comparison of If-None-Match (RFC 9110 §13.1.2).

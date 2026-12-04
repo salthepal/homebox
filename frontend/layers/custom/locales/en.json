@@ -184,7 +184,7 @@
       "toast_failed": "Couldn't finish connecting to Google",
       "load_failed": "Couldn't load calendar status",
       "feed_title": "Calendar feed (ICS)",
-      "feed_intro": "A private, read-only link you can subscribe to from Apple Calendar, Outlook or any calendar app. Anyone with the link can see your maintenance schedule.",
+      "feed_intro": "A private, read-only link you can subscribe to from Apple Calendar, Outlook or any calendar app. It shows your maintenance schedule and project steps with a due date. Anyone with the link can see them.",
       "feed_none": "No feed link yet.",
       "feed_active": "Feed link active since {when}. The link is only shown when it is created.",
       "feed_create": "Create feed link",
@@ -204,7 +204,8 @@
       "feed_revoke_title": "Revoke the feed link?",
       "feed_revoke_body": "The link stops working immediately. You can create a new one later.",
       "owner_only": "Only the group owner can connect Google Calendar or change these settings.",
-      "feed_owner_only": "Only the group owner can create, rotate or revoke the feed."
+      "feed_owner_only": "Only the group owner can create, rotate or revoke the feed.",
+      "options_hint": "These options also apply to the calendar feed below."
     },
     "common": {
       "failed": "Something went wrong. Try again."

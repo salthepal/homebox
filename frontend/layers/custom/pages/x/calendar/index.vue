@@ -395,6 +395,7 @@
 
             <div class="flex flex-col gap-3">
               <p class="text-sm font-medium">{{ t("x.calendar.options") }}</p>
+              <p class="text-sm text-muted-foreground">{{ t("x.calendar.options_hint") }}</p>
               <FormCheckbox v-model="includeCompleted" :label="t('x.calendar.include_completed')" />
               <FormCheckbox v-model="includeProjectSteps" :label="t('x.calendar.include_project_steps')" />
               <div class="flex flex-col gap-1.5">
