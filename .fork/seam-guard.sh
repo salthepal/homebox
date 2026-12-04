@@ -31,16 +31,38 @@ owned=(
 
 # Never allowed, even if someone lists them in SEAMS.txt.
 forbidden=(
-  'backend/go.mod'
-  'backend/go.sum'
-  'frontend/package.json'
-  'frontend/pnpm-lock.yaml'
   'frontend/locales/*'
   'backend/internal/data/ent/*'
   'backend/internal/data/migrations/*'
   'backend/app/api/static/docs/*'
   'frontend/lib/api/types/*'
 )
+
+# Dependency manifests: version bumps, overrides and lockfile churn (security fixes) are allowed with a
+# warning, but adding a NEW dependency is not (R6). Checked by new_deps below.
+depfiles=(
+  'backend/go.mod'
+  'backend/go.sum'
+  'frontend/package.json'
+  'frontend/pnpm-lock.yaml'
+  'docs/package.json'
+  'docs/pnpm-lock.yaml'
+)
+
+# Prints dependency names present in $2 (a ref) for manifest $1 but absent from the base. Empty = none new.
+dep_names() { # $1=file $2=ref
+  local content; content=$(git show "$2:$1" 2>/dev/null || true)
+  case "$1" in
+    *go.mod) printf '%s\n' "$content" | awk '$1!~/^(module|go|toolchain|require|replace|exclude|retract|\)|\/\/)/ && NF>=2 && $1 ~ /\./ {print $1}' | sort -u ;;
+    *package.json) printf '%s' "$content" | python3 -c '
+import json,sys
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+for k in ("dependencies","devDependencies","optionalDependencies","peerDependencies"):
+    for n in d.get(k,{}): print(n)' | sort -u ;;
+  esac
+}
+new_deps() { comm -13 <(dep_names "$1" "$base") <(dep_names "$1" HEAD); }
 
 seams=()
 if [ -f .fork/SEAMS.txt ]; then
@@ -66,6 +88,14 @@ for f in "${changed[@]}"; do
     echo "FORBIDDEN  $f  (upstream workflow — R9; add a new x-*.yml instead)"; fail=1
   elif matches_any "$f" "${owned[@]}"; then
     :
+  elif matches_any "$f" "${depfiles[@]}"; then
+    added=""
+    case "$f" in *go.mod|*package.json) added=$(new_deps "$f") ;; esac
+    if [ -n "$added" ]; then
+      echo "FORBIDDEN  $f  (new dependency: $(echo $added | tr '\n' ' ') — R6)"; fail=1
+    else
+      echo "WARN       $f  dependency manifest changed (version bumps only; take upstream's side on rebase)"; warn=1
+    fi
   elif is_seam "$f"; then
     n=$(git diff --numstat "$base"..HEAD -- "$f" | awk '{print $1+$2}')
     if [ "${n:-0}" -gt 6 ]; then

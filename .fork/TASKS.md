@@ -188,3 +188,13 @@ Per-group revocable token (stored hashed), `GET /api/v1/x/calendar/{token}.ics`,
 - **Local Postgres in a cloud session:** `/usr/lib/postgresql/16/bin/initdb` + `pg_ctl` as the `postgres` user, data dir under `/var/tmp`. `TEST_X_PG_DSN=postgres://postgres@localhost:5432/postgres?sslmode=disable`.
 - **Custom dialogs:** upstream's `Dialog` is bound to a fixed `DialogID` enum in `dialog-provider`, so layer dialogs use reka-ui's `DialogRoot` with `v-model:open` and the `ui/dialog` content parts instead.
 - **Custom JSON is snake_case:** `CustomApi` types mirror the Go handlers (`target_date`, `entity_ids`, ...), not upstream's camelCase.
+
+---
+
+## Phase X — maintenance
+
+### [x] X1 · Dependabot security bumps (owner-approved exception to R6)
+Bumped `go-jose/v4` to 4.1.6 (`backend/go.mod`, `go.sum`); `nuxt` 4.6.4, `vitest` 4.1.x, `vue-i18n`, `dompurify`, `markdown-it`, `vite`, `typescript` 5.9.3, `vue-tsc` 3.x plus `pnpm.overrides` for transitives (`frontend/package.json`, lockfile); `astro` 7.4.7 plus overrides in `docs/`. `.fork/seam-guard.sh` was loosened (owner-approved): dependency manifests/lockfiles now pass with a warning, new dependencies still fail. On the next upstream rebase, take upstream's side for these files and re-run `pnpm audit` / Dependabot.
+**Notes:** `vue` is pinned to 3.5.46 (and `@vue/runtime-core` ^3.5.46) because the newer nuxt pulls 3.5.46, and two Vue copies in the lockfile broke typechecking. `typescript` / `vue-tsc` are unchanged (newer `vue-tsc` adds errors in upstream files).
+**Notes (cont.):** `eslint-plugin-import-x` is overridden to ^4.18.1 so it can use `minimatch` 11; `readdir-glob` is overridden to `minimatch` ^11. Frontend `pnpm audit` is clean.
+**Follow-up (2026-12-04):** new alerts (`tar` 8.x, `cross-spawn`, `ws`, `terser`) fixed with further overrides; the `glob` alert #130 is stale (lock already has 14.0.6).

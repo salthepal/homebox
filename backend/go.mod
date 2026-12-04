@@ -17,7 +17,7 @@ require (
 	github.com/gen2brain/jpegxl v0.6.0
 	github.com/gen2brain/webp v0.6.4
 	github.com/go-chi/chi/v5 v5.5.0
-	github.com/go-jose/go-jose/v4 v4.1.5
+	github.com/go-jose/go-jose/v4 v4.1.6
 	github.com/go-playground/validator/v10 v10.30.5
 	github.com/gocarina/gocsv v0.0.0-20261012193826-401c25af6907
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
