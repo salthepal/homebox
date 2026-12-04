@@ -189,8 +189,15 @@ Any member. Response: `{"exists", "created_at", "rotated_at"}`. Never includes t
 **Owner.** Revokes the feed. Response: **204**.
 
 ### GET /api/v1/x/calendar/{token}.ics
-Auth: **token in the path** (no bearer). Response: `text/calendar` with the group's maintenance
-(scheduled up to 2 years ahead, completed within 365 days, at most 5000 events).
+Auth: **token in the path** (no bearer). Response: `text/calendar` with the group's maintenance and
+project steps, mapped exactly like Google Calendar sync:
+- Maintenance: 🔧 scheduled (up to 2 years ahead), ✅ completed (within 365 days).
+- Project steps with a due date: 📋 open (overdue ones stay, up to 2 years ahead), ✅ done (within 365 days).
+  Skipped steps, open steps of cancelled projects, and done steps that logged a maintenance entry (that
+  entry is already ✅) are left out. UID `project_step-<id>@homebox`.
+- The Google Calendar options `include_completed` and `include_project_steps` apply when the group has a
+  connection; otherwise both are on. Open events carry a 1-day reminder.
+- At most 5000 events: maintenance first, then the steps nearest to today.
 - Supports `ETag`/`If-None-Match` (304). Every response carries `Cache-Control: no-store`.
 - Rate limit: 60/min per client IP, then 429.
 - An unknown, revoked or orphaned token is a bare 404.

@@ -32,6 +32,8 @@ type Deps struct {
 
 	// IcsFeed reads upstream maintenance entries (bounded) for the ICS feed.
 	IcsFeed IcsFeedSource
+	// IcsSteps reads project steps with due dates for the ICS feed; nil = no step events.
+	IcsSteps gcal.StepLister
 	// Groups checks group ownership and existence (owner-only routes, ICS feed). Nil makes
 	// every owner-only route answer 403.
 	Groups Groups
