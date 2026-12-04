@@ -115,7 +115,11 @@
       "@typescript-eslint/typescript-estree>minimatch": "^11.0.1",
       "eslint-plugin-import-x@<4.18.1": "^4.18.1",
       "eslint-plugin-import-x>minimatch": "^11.0.1",
-      "readdir-glob>minimatch": "^11.0.1"
+      "readdir-glob>minimatch": "^11.0.1",
+      "tar@<8.0.2": "^8.0.2",
+      "cross-spawn@<7.1.0": "^7.1.0",
+      "ws@>=8.0.0 <8.23.0": "^8.23.0",
+      "terser@<5.51.3": "^5.51.3"
     }
   }
 }
