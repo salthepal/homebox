@@ -242,7 +242,12 @@ func (s *Service) HandleCallback(ctx context.Context, code, state string) (uuid.
 	if err != nil {
 		return gid, err
 	}
-	return gid, s.store.SaveConnection(ctx, gid, uid, email, enc)
+	// A reconnect with another account drops the links; a sync running meanwhile must not
+	// write links for the old account after that.
+	_, err = withGroupLock(gid, func() (struct{}, error) {
+		return struct{}{}, s.store.SaveConnection(ctx, gid, uid, email, enc)
+	})
+	return gid, err
 }
 
 // Client returns an authorized Calendar client for the group and its connection. It returns
@@ -314,6 +319,13 @@ type SettingsInput struct {
 // UpdateSettings validates and stores settings. A new calendar must be one the account can
 // write to; its display name is stored with it.
 func (s *Service) UpdateSettings(ctx context.Context, gid uuid.UUID, in SettingsInput) error {
+	// Under the group lock: a calendar switch removes events and drops links, which a sync
+	// running at the same time would otherwise re-create on the old calendar.
+	_, err := withGroupLock(gid, func() (struct{}, error) { return struct{}{}, s.updateSettings(ctx, gid, in) })
+	return err
+}
+
+func (s *Service) updateSettings(ctx context.Context, gid uuid.UUID, in SettingsInput) error {
 	if in.ReminderMinutes != nil && (*in.ReminderMinutes < 0 || *in.ReminderMinutes > MaxReminderMinutes) {
 		return fmt.Errorf("%w: reminder_minutes must be 0-%d", ErrInvalidSetting, MaxReminderMinutes)
 	}
@@ -397,7 +409,9 @@ func (s *Service) SweepOrphans(ctx context.Context) (int, error) {
 		if _, ok := alive[c.GroupID]; ok {
 			continue
 		}
-		if err := s.store.DeleteConnection(ctx, c.GroupID); err != nil {
+		if _, err := withGroupLock(c.GroupID, func() (struct{}, error) {
+			return struct{}{}, s.store.DeleteConnection(ctx, c.GroupID)
+		}); err != nil {
 			return n, err
 		}
 		s.revokeIfLast(ctx, c)
@@ -420,6 +434,11 @@ type DisconnectResult struct {
 // owner marker. It never deletes or clears the calendar itself. If removal fails midway the
 // connection is kept so the user can retry.
 func (s *Service) Disconnect(ctx context.Context, gid uuid.UUID, removeEvents bool) (DisconnectResult, error) {
+	// Under the group lock so a running sync can't re-create links after they are deleted.
+	return withGroupLock(gid, func() (DisconnectResult, error) { return s.disconnect(ctx, gid, removeEvents) })
+}
+
+func (s *Service) disconnect(ctx context.Context, gid uuid.UUID, removeEvents bool) (DisconnectResult, error) {
 	var res DisconnectResult
 	conn, err := s.store.GetConnection(ctx, gid)
 	if err != nil {

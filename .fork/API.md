@@ -78,7 +78,7 @@ Replaces the project's fields. Same body as create, except:
 Response: `Project`.
 
 ### DELETE /api/v1/x/projects/{id}
-Deletes the project with its steps and links. Maintenance entries it created stay. Response: **204**.
+Deletes the project with its steps and links, in one transaction. Maintenance entries it created stay. Response: **204**.
 
 ### POST /api/v1/x/projects/{id}/steps
 Adds a step at the end. Body:
@@ -87,13 +87,17 @@ Adds a step at the end. Body:
 ```
 - `status` may not be `done` (use `/complete`).
 - `entity_id` must be an item in the group.
+- `url` must be an absolute `http(s)` link of at most 2048 bytes.
+- `notes` (and a project's `description`) are capped at 64 KiB.
 - The first step that moves to `doing` moves an `idea`/`planning` project to `in_progress`.
 
 Response: **201** `Step`.
 
 ### PUT /api/v1/x/projects/{id}/steps/{stepId}
 Replaces a step's fields (same body as add; omitted optional fields are cleared). Moving a step into
-`done` is a 400. Moving one out of `done` is allowed. Response: `Step`.
+`done` is a 400. Moving one out of `done` (reopening it) is allowed: it clears `completed_at` and
+`maintenance_entry_id`. The logged maintenance entry stays on the item as history, and completing the
+step again logs a new one. Response: `Step`.
 
 ### DELETE /api/v1/x/projects/{id}/steps/{stepId}
 Response: **204**.
@@ -103,7 +107,9 @@ Reorders the steps. Body: `{"step_ids": ["<uuid>", ...]}`, which must hold every
 exactly once. Response: `Project`.
 
 ### POST /api/v1/x/projects/{id}/steps/{stepId}/complete
-Marks a step done. Body (all fields optional): `{"actual_cost": 12.5, "log_as_maintenance": true}`.
+Marks a step done. Body (all fields optional): `{"actual_cost": 12.5, "log_as_maintenance": true, "date": "2026-12-04"}`.
+- `date` is the day the work was done, in the user's calendar, and it dates the maintenance entry. Without it, the server's
+  current date is used, which can be a day off in the evening. It may be at most a day ahead of the server.
 - `log_as_maintenance` defaults to the step's own flag.
 - With it set, the step's item gets a completed maintenance entry: name = step title, description =
   notes plus "From project: …", cost = actual cost.

@@ -180,32 +180,69 @@ func (r *Repo) UpdateProject(ctx context.Context, gid, id uuid.UUID, in ProjectI
 	return r.GetProject(ctx, gid, id)
 }
 
-// DeleteProject deletes a project; its steps and links go with it.
+// DeleteProject deletes a project; its steps and links go with it, in one transaction.
+// Plain SQL because x_project_entities has no ent schema, and the explicit step delete means
+// cleanup doesn't depend on SQLite's foreign_keys pragma.
 func (r *Repo) DeleteProject(ctx context.Context, gid, id uuid.UUID) error {
-	tx, err := r.ent.Tx(ctx)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	n, err := tx.XProject.Query().Where(xproject.ID(id), xproject.GroupID(gid)).Count(ctx)
+	res, err := tx.ExecContext(ctx, "DELETE FROM x_projects WHERE id = "+r.ph(1)+" AND group_id = "+r.ph(2), id, gid)
 	if err != nil {
-		return rollback(tx, err)
-	}
-	if n == 0 {
-		return rollback(tx, ErrNotFound)
-	}
-	// Explicit deletes as well as the FK cascade, so cleanup doesn't depend on
-	// SQLite's foreign_keys pragma being on.
-	if _, err := tx.XProjectStep.Delete().Where(xprojectstep.ProjectID(id)).Exec(ctx); err != nil {
-		return rollback(tx, err)
-	}
-	if _, err := tx.XProject.Delete().Where(xproject.ID(id), xproject.GroupID(gid)).Exec(ctx); err != nil {
-		return rollback(tx, err)
-	}
-	if err := tx.Commit(); err != nil {
+		_ = tx.Rollback()
 		return err
 	}
-	_, err = r.db.ExecContext(ctx, "DELETE FROM x_project_entities WHERE project_id = "+r.ph(1), id)
-	return err
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		_ = tx.Rollback()
+		if err != nil {
+			return err
+		}
+		return ErrNotFound
+	}
+	for _, q := range []string{
+		"DELETE FROM x_project_steps WHERE project_id = " + r.ph(1),
+		"DELETE FROM x_project_entities WHERE project_id = " + r.ph(1),
+	} {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// GroupIDs returns every group that has projects (for the orphan sweep; cross-group by design).
+func (r *Repo) GroupIDs(ctx context.Context) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	err := r.ent.XProject.Query().Unique(true).Select(xproject.FieldGroupID).Scan(ctx, &ids)
+	return ids, err
+}
+
+// DeleteGroup removes every project of a group, with steps and links. Only for groups that no
+// longer exist upstream (the sweep).
+func (r *Repo) DeleteGroup(ctx context.Context, gid uuid.UUID) (int64, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	sub := "SELECT id FROM x_projects WHERE group_id = " + r.ph(1)
+	for _, q := range []string{
+		"DELETE FROM x_project_entities WHERE project_id IN (" + sub + ")",
+		"DELETE FROM x_project_steps WHERE project_id IN (" + sub + ")",
+	} {
+		if _, err := tx.ExecContext(ctx, q, gid); err != nil {
+			_ = tx.Rollback()
+			return 0, err
+		}
+	}
+	res, err := tx.ExecContext(ctx, "DELETE FROM x_projects WHERE group_id = "+r.ph(1), gid)
+	if err != nil {
+		_ = tx.Rollback()
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, tx.Commit()
 }
 
 func rollback(tx *xent.Tx, err error) error {
@@ -246,6 +283,13 @@ func (r *Repo) AddStep(ctx context.Context, gid, pid uuid.UUID, in StepInput) (S
 	tx, err := r.ent.Tx(ctx)
 	if err != nil {
 		return Step{}, err
+	}
+	// Touch the project first: on Postgres this row lock serializes concurrent AddSteps of
+	// one project, so the max(position) read below sees the other's committed step and no two
+	// steps get the same position. (SQLite serializes writers anyway.)
+	if err := tx.XProject.Update().Where(xproject.ID(pid), xproject.GroupID(gid)).
+		SetUpdatedAt(time.Now().UTC()).Exec(ctx); err != nil {
+		return Step{}, rollback(tx, err)
 	}
 	pos := 0
 	if last, err := tx.XProjectStep.Query().Where(xprojectstep.ProjectID(pid)).
@@ -376,7 +420,9 @@ func (r *Repo) UpdateStep(ctx context.Context, gid, pid, sid uuid.UUID, in StepI
 		if in.Status == StepDone {
 			u.SetCompletedAt(time.Now().UTC())
 		} else if string(cur.Status) == StepDone {
-			u.ClearCompletedAt()
+			// Reopened: the maintenance entry logged at completion stays on the item as
+			// history, but it no longer belongs to this step. A later completion logs a new one.
+			u.ClearCompletedAt().ClearMaintenanceEntryID()
 		}
 	}
 	row, err := u.Save(ctx)

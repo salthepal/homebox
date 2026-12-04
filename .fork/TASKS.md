@@ -245,16 +245,33 @@ where it passed before. `upstream-status.sh` reports 0 behind (v0.27.1). x-ci no
 `check.sh be` / `be-pg`. x-rebase runs `check.sh manifest be be-pg fe` (it adds lint and Postgres app tests that it skipped
 before).
 
-### [ ] X3 · Backend correctness fixes
+### [x] X3 · Backend correctness fixes
 - gcal: settings, disconnect and reconnect run under the reconciler's per-group lock; `DeleteConnection` runs in one tx.
 - Step completion takes an optional `date` (the client's local day).
 - Leaving `done` clears `maintenance_entry_id`.
-- `AddStep` position is race-free (migration `00005`, unique `(project_id, position)`).
+- `AddStep` position is race-free.
 - The link delete runs inside the `DeleteProject` tx.
 - Step `url` must be http(s); `description`/`notes` are capped at 64 KiB.
 - `x-projects-sweep` removes projects of deleted groups.
 
 **Done when:** each fix has a test on SQLite and Postgres.
+
+**Status (2026-12-04):** done.
+- **gcal locking:** the per-group lock moved to package level (`gcal/lock.go`), because handlers, the reconciler and the
+  sweeper each hold their own `*Service`. `Reconcile`, `UpdateSettings` (incl. the calendar switch), `Disconnect`, the
+  callback's `SaveConnection` and the sweep's `DeleteConnection` all take it. `Store.DeleteConnection` is one tx.
+- **Step positions:** the plan's unique index (migration `00005`) was dropped in favour of no migration at all. `AddStep`
+  first updates the project row's `updated_at` in its tx; on Postgres that row lock serializes concurrent adds of one
+  project, and SQLite serializes writers anyway. Existing data needs no renumbering.
+- **Projects:**
+  - `CompleteInput.Date` / body `date` dates the maintenance entry, at most 36 h ahead of the server clock.
+  - Reopening clears `maintenance_entry_id`.
+  - `DeleteProject` runs all three deletes in one SQL tx.
+  - `validate.go` adds `checkURL` (absolute http(s), at most 2048 bytes) and `checkLongText` (64 KiB).
+  - `Service.SetGroupsExist` (wired to `upstream.Groups.ExistingIDs`) lets the sweep delete deleted groups' projects
+    (`Repo.GroupIDs`, `Repo.DeleteGroup`).
+- **Tests:** `projects/fixes_test.go`, `gcal/lock_test.go` (`-race`). BE + BE-PG pass.
+- The frontend sending `date` is X5.
 
 ### [ ] X4 · Backend harmonization
 - One strict decoder and error mapper for all features; ICS issue returns `ics.Status` + `url`; ping `group_id`.
