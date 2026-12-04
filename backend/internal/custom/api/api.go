@@ -32,8 +32,9 @@ type Deps struct {
 
 	// IcsFeed reads upstream maintenance entries (bounded) for the ICS feed.
 	IcsFeed IcsFeedSource
-	// IcsGroups checks group ownership and existence for the ICS feed.
-	IcsGroups IcsGroups
+	// Groups checks group ownership and existence (owner-only routes, ICS feed). Nil makes
+	// every owner-only route answer 403.
+	Groups Groups
 	// IcsLimiter overrides the feed's per-IP rate limiter (tests); nil = default.
 	IcsLimiter *ics.Limiter
 	// IcsFeedLimit overrides the feed's event cap (tests); 0 = default (5000).
@@ -52,7 +53,7 @@ func Mount(r chi.Router, chain *errchain.ErrChain, userMW []errchain.Middleware,
 // PingResponse proves the custom stack end to end: routing, auth, tenant and custom DB.
 type PingResponse struct {
 	OK      bool      `json:"ok"`
-	GroupID uuid.UUID `json:"groupId"`
+	GroupID uuid.UUID `json:"group_id"`
 	Schema  string    `json:"schema"`
 }
 

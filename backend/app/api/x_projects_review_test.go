@@ -42,7 +42,7 @@ func TestCustomProjectsReviewFollowUp(t *testing.T) {
 	rec = e.do(http.MethodPut, stepPath(logged.ID, ""), e.tokA,
 		map[string]any{jTitle: "Flash", jStatus: "todo", jEntityID: item, jLogAsMaint: true})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	assert.Equal(t, "todo", decodeInto[xapi.StepDTO](t, rec).Status)
+	assert.Equal(t, "todo", decodeBody[xapi.StepDTO](t, rec).Status)
 
 	// Trailing data after the JSON value is a 400 and creates nothing.
 	for _, body := range []string{`{"name":"T"}{"x":1}`, `{"name":"T"} garbage`, `{"name":"T"}{"name":"U"}`} {

@@ -21,8 +21,10 @@ import (
 	xapi "github.com/sysadminsmedia/homebox/backend/internal/custom/api"
 	xent "github.com/sysadminsmedia/homebox/backend/internal/custom/ent"
 	xmigrations "github.com/sysadminsmedia/homebox/backend/internal/custom/migrations"
+	"github.com/sysadminsmedia/homebox/backend/internal/custom/upstream"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/xtest"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/usergroup"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/repo"
 	"github.com/sysadminsmedia/homebox/backend/internal/sys/config"
 	"github.com/sysadminsmedia/homebox/backend/internal/web/mid"
@@ -61,8 +63,16 @@ func newCustomTestApp(t *testing.T) (*app, string, uuid.UUID, xapi.Deps) {
 	tokens, err := svc.User.Login(ctx, email, password, false)
 	require.NoError(t, err)
 
+	// The test user owns its group, like the first user of a real install; owner-only routes
+	// (calendar and feed management) are then allowed. Tests demote it where they need to.
+	_, err = client.UserGroup.Update().Where(usergroup.GroupID(group.ID)).SetRole(usergroup.RoleOwner).Save(ctx)
+	require.NoError(t, err)
+
 	a := &app{conf: &config.Config{}, db: client, repos: repos, services: svc}
-	deps := xapi.Deps{Ent: xent.NewClient(xent.Driver(entsql.OpenDB(d.Dialect, d.SQL)))}
+	deps := xapi.Deps{
+		Ent:    xent.NewClient(xent.Driver(entsql.OpenDB(d.Dialect, d.SQL))),
+		Groups: upstream.NewGroups(client),
+	}
 	return a, tokens.Raw, group.ID, deps
 }
 

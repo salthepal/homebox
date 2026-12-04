@@ -44,7 +44,7 @@
     {
       "method": "GET",
       "path": "/api/v1/x/gcal/calendars",
-      "auth": "user",
+      "auth": "owner",
       "file": "backend/internal/custom/api/gcal.go",
       "summary": "Writable calendars for the picker"
     },
@@ -58,21 +58,21 @@
     {
       "method": "POST",
       "path": "/api/v1/x/gcal/connect",
-      "auth": "user",
+      "auth": "owner",
       "file": "backend/internal/custom/api/gcal.go",
       "summary": "Start OAuth, returns consent URL"
     },
     {
       "method": "POST",
       "path": "/api/v1/x/gcal/disconnect",
-      "auth": "user",
+      "auth": "owner",
       "file": "backend/internal/custom/api/gcal.go",
       "summary": "Disconnect, optionally removing Homebox events"
     },
     {
       "method": "PUT",
       "path": "/api/v1/x/gcal/settings",
-      "auth": "user",
+      "auth": "owner",
       "file": "backend/internal/custom/api/gcal.go",
       "summary": "Partial update of calendar and options"
     },
