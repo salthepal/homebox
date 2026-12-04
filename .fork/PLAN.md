@@ -1,6 +1,6 @@
 # salthepal/homebox — fork plan (overview)
 
-> **Agents: read this file, then `.fork/TASKS.md`. Do the next unchecked task only.**
+> **Agents: start with `.fork/AGENTS.md`; the rules below (§2) are binding. Work is tracked in `.fork/TASKS.md`, one task per PR.**
 > Repo/GitHub settings that a human must click through are in `.fork/REPO-SETUP.md`.
 
 ## 0. What this fork is
@@ -52,10 +52,11 @@ The rule behind all of these: **add new files, don't edit upstream files.** Edit
 ## 3. Layout (custom-owned paths)
 
 ```
-.claude/CLAUDE.md                      # agent entry point (auto-loaded by Claude Code)
+.claude/CLAUDE.md  .claude/skills/  .claude/hooks/  .claude/settings.json   # Claude Code entry point, playbooks, session hook
+.fork/AGENTS.md  .fork/API.md  .fork/manifest.json  .fork/check.sh  .fork/upstream-status.sh   # tool-neutral agent tooling
 .fork/                                 # PLAN.md, TASKS.md, REPO-SETUP.md, SEAMS.txt, rebase.sh, seam-guard.sh
 .github/workflows/x-*.yml              # custom CI
-backend/app/api/x_register.go          # package main: registerCustom(...) — the only backend entry point
+backend/app/api/x_register.go          # package main: registerCustom(...), the entry point (+ x_gcal_register.go for the gcal wiring)
 backend/app/api/x_*_test.go            # tests that need package main
 backend/internal/custom/
   config/                              # HBOX_X_* env parsing (ardanlabs/conf)
@@ -64,9 +65,11 @@ backend/internal/custom/
   ent/schema/*.go  ent/generate.go     # own ent client (generated code committed under ent/)
   upstream/                            # adapters onto upstream repos/services (R10)
   projects/                            # Feature 1: repo + service
-  gcal/                                # Feature 2: oauth, REST client, reconciler, (ics)
+  gcal/  gcal/gcaltest/                 # Feature 2: oauth, REST client, reconciler; in-memory fake Google for tests
+  ics/                                 # ICS feed: writer, token store, rate limiter
+  xtest/                               # shared test DB helpers (SQLite / Postgres)
   api/                                 # chi handlers for /api/v1/x
-frontend/layers/custom/                # Nuxt layer (Nuxt 4.4 auto-registers ~~/layers/*, no nuxt.config edit)
+frontend/layers/custom/                # Nuxt layer (Nuxt 4.x auto-registers ~~/layers/*, no nuxt.config edit)
   nuxt.config.ts  pages/x/**  pages/item/[id]/index/projects.vue
   components/  composables/  lib/api/  locales/en.json  plugins/x-i18n.ts  nav.ts  item-tabs.ts
 ```
@@ -88,7 +91,7 @@ Imports count as part of the seam. If upstream rewrites one of these areas, re-a
 - **Auth context:** `services.UseUserCtx(ctx)` gives the user, and the group/tenant ID comes from the `services.Context` (`GID`). Scope every query by group ID.
 - **Background tasks:** `backend/app/api/recurring.go` uses `runner.AddPlugin(NewTask(name, interval, fn))`.
 - **Maintenance:** `MaintenanceEntry` has `entity_id`, `date` (completed), `scheduled_date` (planned), `name`, `description`, `cost`. The repo publishes **no event-bus events** for it. Change detection = runtime ent hook (`<upstream ent client>.MaintenanceEntry.Use(...)`, no codegen needed) + periodic reconciliation.
-- **Frontend:** Nuxt 4.4.7, `ssr: false`, `components.dirs: []` (no component auto-import, so import explicitly). i18n is a plain `vue-i18n` plugin (`frontend/plugins/i18n.ts`), not `@nuxtjs/i18n`. The layer merges its messages with `i18n.global.mergeLocaleMessage`.
+- **Frontend:** Nuxt 4 (4.6.4 since X1), `ssr: false`, `components.dirs: []` (no component auto-import, so import explicitly). i18n is a plain `vue-i18n` plugin (`frontend/plugins/i18n.ts`), not `@nuxtjs/i18n`. The layer adds its messages with `setLocaleMessage(locale, {...existing, ...ours})` (`mergeLocaleMessage` throws on upstream's read-only module namespaces).
 - **Docker:** the stock `Dockerfile` copies all of `frontend/` and builds the whole backend module, so layers and custom packages are included automatically.
 
 ## 6. Feature 1: Projects (multi-step upgrades)

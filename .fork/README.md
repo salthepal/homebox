@@ -8,7 +8,7 @@ built so that the fork can keep tracking upstream with a clean rebase.
 | `main` | Exact mirror of upstream `main`. Never commit here. |
 | `custom` | `main` + our features. Default branch, deployed. |
 
-Docs in this folder: [`PLAN.md`](PLAN.md) (design and the rebase rules R1–R11, with an "as built" section),
+Docs in this folder: [`AGENTS.md`](AGENTS.md) (start here as an agent), [`API.md`](API.md), [`manifest.json`](manifest.json), [`PLAN.md`](PLAN.md) (design and the rebase rules R1–R11, with an "as built" section),
 [`TASKS.md`](TASKS.md) (task history and status notes), [`REPO-SETUP.md`](REPO-SETUP.md) (GitHub and Google setup),
 [`SEAMS.txt`](SEAMS.txt) (the only upstream files we edit). Agent instructions: [`../.claude/CLAUDE.md`](../.claude/CLAUDE.md).
 
@@ -93,18 +93,17 @@ ICS: `GET|POST|DELETE /calendar/feed`, `GET /calendar/{token}.ics` (no auth, tok
 ## Working on the fork
 
 The rules are in [`PLAN.md`](PLAN.md) §2. In short: add new files, do not edit upstream files (the only exceptions are the
-three one-line seams in `SEAMS.txt`), no new dependencies, nothing in upstream's ent schema, migrations, swagger or
+three seams in `SEAMS.txt`: an import plus one call or spread each), no new dependencies, nothing in upstream's ent schema, migrations, swagger or
 locales, and everything must work on Postgres **and** SQLite. `.fork/seam-guard.sh` enforces this and runs in CI.
 
 ```bash
-# backend (from backend/)
-go build ./... && go vet ./internal/custom/... ./app/api/ && go test ./internal/custom/... ./app/api/
-TEST_X_DB=postgres TEST_X_PG_DSN='postgres://postgres@localhost:5432/postgres?sslmode=disable' go test ./internal/custom/... ./app/api/
-# frontend (from frontend/)
-pnpm install --frozen-lockfile && pnpm run lint && pnpm run typecheck
-# guard (from the repo root)
-.fork/seam-guard.sh
+.fork/check.sh all        # seam guard, manifest, backend on SQLite + Postgres, frontend lint/typecheck/tests
+.fork/check.sh be fe      # or any subset: be | be-pg | fe | seam | manifest
+.fork/upstream-status.sh  # how far behind upstream, and what incoming changes touch
 ```
+
+Agents: start with [`AGENTS.md`](AGENTS.md). The API spec is [`API.md`](API.md); everything the fork adds is listed in
+[`manifest.json`](manifest.json) (checked against the code in CI).
 
 Workflow for a change: branch `x/<slug>` from `custom`, open a draft PR into `custom`, squash-merge with an `x(<area>): …`
 title. Branches are deleted after merge. Keeping up with upstream: see "Rebase procedure" in `TASKS.md` and §8 of `REPO-SETUP.md`.

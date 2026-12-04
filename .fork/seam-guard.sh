@@ -3,7 +3,7 @@
 # every file changed on this branch relative to main must be custom-owned,
 # or an allowed seam listed in .fork/SEAMS.txt.
 #
-# Usage: .fork/seam-guard.sh [base-ref]
+# Usage: .fork/seam-guard.sh [base-ref]      (needs bash, git and python3)
 #   base-ref defaults to $SEAM_BASE, then origin/main, upstream/main, main.
 set -euo pipefail
 
@@ -53,7 +53,12 @@ depfiles=(
 dep_names() { # $1=file $2=ref
   local content; content=$(git show "$2:$1" 2>/dev/null || true)
   case "$1" in
-    *go.mod) printf '%s\n' "$content" | awk '$1!~/^(module|go|toolchain|require|replace|exclude|retract|\)|\/\/)/ && NF>=2 && $1 ~ /\./ {print $1}' | sort -u ;;
+    # Direct requirements only (block or single-line form). "// indirect" modules come and go with
+    # version bumps of their parents, so they don't count as new dependencies.
+    *go.mod) printf '%s\n' "$content" | awk '
+        /\/\/ indirect/ {next}
+        $1=="require" && $2!="(" {print $2; next}
+        $1!~/^(module|go|toolchain|require|replace|exclude|retract|\)|\/\/)/ && NF>=2 && $1 ~ /\./ {print $1}' | sort -u ;;
     *package.json) printf '%s' "$content" | python3 -c '
 import json,sys
 try: d=json.load(sys.stdin)
@@ -78,7 +83,9 @@ is_seam() { local p="$1"; local s; for s in "${seams[@]+"${seams[@]}"}"; do [ "$
 
 fail=0
 warn=0
-mapfile -t changed < <(git diff --name-only "$base"..HEAD)
+# --no-renames: a moved upstream file must show up as a deletion of the upstream path, not
+# only as a new custom-owned path.
+mapfile -t changed < <(git diff --no-renames --name-only "$base"..HEAD)
 
 for f in "${changed[@]}"; do
   [ -n "$f" ] || continue
@@ -97,7 +104,7 @@ for f in "${changed[@]}"; do
       echo "WARN       $f  dependency manifest changed (version bumps only; take upstream's side on rebase)"; warn=1
     fi
   elif is_seam "$f"; then
-    n=$(git diff --numstat "$base"..HEAD -- "$f" | awk '{print $1+$2}')
+    n=$(git diff --no-renames --numstat "$base"..HEAD -- "$f" | awk '{print $1+$2}')
     if [ "${n:-0}" -gt 6 ]; then
       echo "WARN       $f  seam changed by $n lines (keep seams to a one-line call/spread + import)"; warn=1
     else
