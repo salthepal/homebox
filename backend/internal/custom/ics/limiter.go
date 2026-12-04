@@ -100,10 +100,15 @@ func (l *Limiter) Allow(key string) bool {
 // subscriber normally controls).
 //
 // Trust assumption: upstream deliberately doesn't apply a RealIP middleware, so the socket
-// peer is used, and CF-Connecting-IP is honoured only when that peer is loopback or private.
-// That matches the deployment (cloudflared on the Docker/LAN network in front of Homebox). A
-// public peer can't choose its own bucket via that header; if the tunnel connector ever
-// connects from a public address, every caller shares the connector's bucket.
+// peer is used. Forwarding headers are honoured only when that peer is loopback or private,
+// i.e. a reverse proxy on the same host or Docker/LAN network:
+//   - Tailscale Serve / Funnel (the deployment): the rightmost X-Forwarded-For entry, which
+//     is the address the proxy itself saw (entries further left are client-supplied);
+//   - a Cloudflare tunnel connector: CF-Connecting-IP, preferred when present.
+//
+// A public peer, or a tailnet peer reaching Homebox directly (100.64.0.0/10 is not private),
+// can't choose its own bucket via these headers. If the proxy ever connects from a public
+// address, every caller shares the proxy's bucket.
 func ClientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -118,8 +123,22 @@ func ClientIP(r *http.Request) string {
 		if cf, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))); err == nil {
 			return normaliseIP(cf)
 		}
+		if fwd, ok := lastForwardedFor(r.Header.Values("X-Forwarded-For")); ok {
+			return normaliseIP(fwd)
+		}
 	}
 	return normaliseIP(peer)
+}
+
+// lastForwardedFor is the rightmost entry of X-Forwarded-For (over all header lines), if it
+// is a valid IP.
+func lastForwardedFor(values []string) (netip.Addr, bool) {
+	if len(values) == 0 {
+		return netip.Addr{}, false
+	}
+	parts := strings.Split(values[len(values)-1], ",")
+	a, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1]))
+	return a, err == nil
 }
 
 func normaliseIP(a netip.Addr) string {

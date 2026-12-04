@@ -155,6 +155,35 @@ func TestXIcsClientIP(t *testing.T) {
 	assert.Equal(t, "127.0.0.1", ics.ClientIP(req("127.0.0.1:80", "")))
 }
 
+// X9: Tailscale Serve/Funnel proxies from loopback (or the Docker bridge) and appends the
+// client to X-Forwarded-For.
+func TestXIcsClientIPForwardedFor(t *testing.T) {
+	req := func(remote string, xff ...string) *http.Request {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.RemoteAddr = remote
+		for _, v := range xff {
+			r.Header.Add("X-Forwarded-For", v)
+		}
+		return r
+	}
+	assert.Equal(t, "100.101.102.103", ics.ClientIP(req("127.0.0.1:1", "100.101.102.103")), "tailnet client via Serve")
+	assert.Equal(t, "9.9.9.9", ics.ClientIP(req("[::1]:1", "9.9.9.9")), "public client via Funnel")
+	assert.Equal(t, "9.9.9.9", ics.ClientIP(req("172.17.0.1:1", "6.6.6.6, 9.9.9.9")),
+		"rightmost entry: what the proxy saw, not what the client claimed")
+	assert.Equal(t, "9.9.9.9", ics.ClientIP(req("127.0.0.1:1", "6.6.6.6", "9.9.9.9")), "last header line")
+	assert.Equal(t, "127.0.0.1", ics.ClientIP(req("127.0.0.1:1", "9.9.9.9, junk")), "invalid rightmost entry is ignored")
+	assert.Equal(t, "2001:db8:1:2::/64", ics.ClientIP(req("127.0.0.1:1", "2001:db8:1:2::7")))
+
+	// Peers that aren't a local proxy can't pick their bucket.
+	assert.Equal(t, "8.8.8.8", ics.ClientIP(req("8.8.8.8:1", "9.9.9.9")))
+	assert.Equal(t, "100.101.102.103", ics.ClientIP(req("100.101.102.103:1", "9.9.9.9")), "direct tailnet peer")
+
+	// CF-Connecting-IP wins when both are present.
+	r := req("127.0.0.1:1", "9.9.9.9")
+	r.Header.Set("CF-Connecting-IP", "5.5.5.5")
+	assert.Equal(t, "5.5.5.5", ics.ClientIP(r))
+}
+
 func TestXIcsStore(t *testing.T) {
 	ctx := context.Background()
 	d := xtest.Open(t)

@@ -154,7 +154,7 @@ API clients (Gibson sync, agents) couldn't link a project to an item: `ProjectBo
 - Real-calendar check (owner, after deploying): give a project step a due date and within ~10 s a 📋 all-day event linking to the project appears; complete the step without logging maintenance and it becomes ✅ on the due date; turn "include project steps" off in `/x/calendar` and the step events disappear.
 
 ### [x] G4 · (optional) ICS feed
-Per-group revocable token (stored hashed), `GET /api/v1/x/calendar/{token}.ics`, outside the auth middleware, rate-limited. Needs a Cloudflare Access bypass for that path only.
+Per-group revocable token (stored hashed), `GET /api/v1/x/calendar/{token}.ics`, outside the auth middleware, rate-limited. Needs a Cloudflare Access bypass for that path only (superseded by X9: Tailscale Serve, plus Funnel for that path if an internet calendar service must fetch it).
 
 **Status (2026-11-28):** done. Migration `00004_x_ics.sql` (table `x_ics_feeds`, one row per group, only the SHA-256 of the token is stored). `internal/custom/ics`: RFC 5545 writer (CRLF, 75-octet folding that never splits a UTF-8 sequence, TEXT escaping, stable `UID`s, all-day `DTSTART;VALUE=DATE`, `X-WR-CALNAME`, display `VALARM` for scheduled work), token store (256-bit base64url, issue/rotate/revoke/lookup with constant-time compare), and a per-IP fixed-window limiter (60 requests/min). Events reuse G2's `MaintenanceDesired` mapping (🔧/✅ titles, deep links), so the feed matches the Google calendar. Routes: `GET/POST/DELETE /api/v1/x/calendar/feed` (authenticated: status, create-or-rotate returning the URL once, revoke) and `GET /api/v1/x/calendar/{token}.ics` (no auth middleware). Unknown, malformed, huge and revoked tokens all get the same bare 404. UI: an "ICS feed" card on `/x/calendar` (shown whether or not Google is configured; copy, rotate, revoke). Project steps are not in the feed (G3 adds them to the Google provider; add them here too if wanted).
 - Checks run locally: BE + BE-PG (custom + `TestCustom*`), FE lint and typecheck, SEAM. Not in a real browser.
@@ -335,9 +335,13 @@ before).
 - **Back up Postgres before deploying:** migration `00005` is forward-only.
 - API `/recurring`, an item tab "Recurring", and a `/x/recurring` page.
 
-### [ ] X9 · Tailscale-only deploy alignment
-- Deploy docs for Tailscale Serve: the ICS feed needs Funnel for non-tailnet calendar apps.
-- The ICS rate limiter trusts `X-Forwarded-For` from a loopback peer (Tailscale Serve).
+### [x] X9 · Tailscale-only deploy alignment
+- Deploy docs for Tailscale Serve (README → Deploying, PLAN §0/§8, REPO-SETUP §7): the ICS feed needs Funnel, on its own
+  port and for `/api/v1/x/calendar/` only, for calendar services outside the tailnet.
+- The ICS rate limiter trusts the **rightmost** `X-Forwarded-For` entry (what Tailscale Serve/Funnel saw) from a loopback or
+  private peer; `CF-Connecting-IP` still wins when present. A direct tailnet peer (100.64/10) can't choose its bucket.
+  Tests: `TestXIcsClientIPForwardedFor`.
+- Owner: the Cloudflare Access bypass is no longer needed; enable Funnel only if an internet calendar service must fetch the feed.
 
 ### [ ] X10 · Close-out
 - manifest/API/PLAN §9 refresh for X3–X9, and the Hindsight memory of the new tooling.

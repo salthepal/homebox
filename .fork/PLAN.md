@@ -7,7 +7,7 @@
 
 - `sysadminsmedia/homebox` (**upstream**) → `salthepal/homebox:main` (**mirror**) → `salthepal/homebox:custom` (**our features**).
 - Personal features only: **Projects** (multi-step upgrades) and **Google Calendar sync** for maintenance.
-- Deployed on Unraid from `ghcr.io/salthepal/homebox:custom`, with Postgres. Reachable publicly through a Cloudflare tunnel.
+- Deployed on Unraid from `ghcr.io/salthepal/homebox:custom`, with Postgres. Reachable over Tailscale only (Tailscale Serve, `https://homebox.<tailnet>.ts.net`).
 
 ## 1. Branch model and flow
 
@@ -162,7 +162,7 @@ A project ("Upgrade NAS to 10GbE") is an ordered checklist of steps, linked to o
 
 - Image: `ghcr.io/salthepal/homebox:custom` (pin to `:custom-<sha>` when you want to hold a version).
 - Add the env vars from §7 to the Unraid template, alongside the existing Homebox/Postgres vars.
-- Cloudflare: the OAuth callback is a normal browser request from the logged-in user, so no Access bypass is needed. (Only the optional ICS feed would need one, for `/api/v1/x/calendar/*`.)
+- Tailscale Serve in front of the container (TLS on the ts.net name). The OAuth callback is a normal browser request from the logged-in user, so it works from any tailnet device. Only the optional ICS feed, when it must be fetched by an internet calendar service, needs Tailscale Funnel for `/api/v1/x/calendar/` (README → Deploying).
 - **Back up Postgres before the first deploy of each task that adds migrations.** Custom migrations are forward-only.
 
 ## 9. As built (2026-11-28)
