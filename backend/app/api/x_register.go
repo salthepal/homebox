@@ -91,11 +91,13 @@ func gcalOptions(a *app) gcal.Options {
 
 // newProjectsService wires the Projects service onto upstream via the adapters (R10).
 func newProjectsService(a *app, xc *xent.Client, db *sql.DB, dialect string) *projects.Service {
-	return projects.NewService(
+	svc := projects.NewService(
 		projects.NewRepo(xc, db, dialect),
 		upstream.NewEntities(a.db),
 		upstream.NewMaintenance(a.db, a.repos.MaintEntry),
 	)
+	svc.SetGroupsExist(upstream.NewGroups(a.db).ExistingIDs) // the sweep removes deleted groups' projects
+	return svc
 }
 
 // mountCustomRoutes mounts /api/v1/x with upstream's authenticated-user middleware.

@@ -104,10 +104,12 @@ type StepBody struct {
 	LogAsMaintenance bool       `json:"log_as_maintenance"`
 }
 
-// CompleteBody is the complete-step request body. Both fields are optional.
+// CompleteBody is the complete-step request body. Every field is optional. Date is the day the
+// work was done in the user's calendar ("YYYY-MM-DD"); it dates the maintenance entry.
 type CompleteBody struct {
 	ActualCost       *float64 `json:"actual_cost"`
 	LogAsMaintenance *bool    `json:"log_as_maintenance"`
+	Date             *string  `json:"date"`
 }
 
 // OrderBody is the reorder request body: every step ID of the project, in the new order.
@@ -466,8 +468,12 @@ func (h projectHandlers) completeStep(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return err
 	}
+	day, err := parseDate("date", body.Date)
+	if err != nil {
+		return mapErr(err)
+	}
 	s, err := h.svc.CompleteStep(r.Context(), gid, pid, sid, projects.CompleteInput{
-		ActualCost: body.ActualCost, LogAsMaintenance: body.LogAsMaintenance,
+		ActualCost: body.ActualCost, LogAsMaintenance: body.LogAsMaintenance, Date: day,
 	})
 	if err != nil {
 		return mapErr(err)
