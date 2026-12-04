@@ -6,9 +6,6 @@
     },
     "projects": {
       "title": "Projects",
-      "coming_soon": "Multi-step upgrade projects are coming soon.",
-      "backend_ok": "Custom backend connected",
-      "backend_error": "Custom backend not reachable",
       "subtitle": "Multi-step upgrades, tracked from idea to done.",
       "new": "New project",
       "edit": "Edit project",
@@ -60,17 +57,14 @@
         "estimated": "Estimated",
         "actual": "Spent",
         "over_budget": "Over budget",
-        "target_date": "Target date",
         "started": "Started {date}",
         "completed": "Completed {date}",
         "delete": "Delete project",
-        "delete_title": "Delete this project?",
-        "delete_body": "This removes the project and all of its steps. Maintenance entries already logged are kept.",
-        "delete_confirm": "Delete",
         "all_done_title": "All steps are finished",
         "all_done_body": "Mark this project as done?",
         "mark_done": "Mark done",
-        "dismiss": "Not yet"
+        "dismiss": "Not yet",
+        "delete_prompt": "Delete this project? This removes the project and all of its steps. Maintenance entries already logged are kept."
       },
       "items": {
         "title": "Linked items",
@@ -78,7 +72,8 @@
         "add": "Link an item",
         "search": "Search items…",
         "no_results": "No matching items",
-        "remove": "Unlink"
+        "remove": "Unlink",
+        "results": "Matching items"
       },
       "steps": {
         "title": "Steps",
@@ -89,7 +84,6 @@
         "move_up": "Move up",
         "move_down": "Move down",
         "complete": "Complete",
-        "reopen": "Reopen",
         "due": "Due {date}",
         "est": "Est. {cost}",
         "actual": "Spent {cost}",
@@ -104,7 +98,6 @@
         "form": {
           "title": "Title",
           "notes": "Notes",
-          "status": "Status",
           "due_date": "Due date",
           "est_cost": "Estimated cost",
           "actual_cost": "Actual cost",
@@ -121,17 +114,19 @@
           "log_as_maintenance": "Log as maintenance entry",
           "log_hint": "Adds an entry to {item}'s maintenance log.",
           "log_needs_item": "Link this step to an item to log it as maintenance.",
-          "confirm": "Mark complete"
-        }
+          "confirm": "Mark complete",
+          "date": "Done on"
+        },
+        "delete_prompt": "Delete the step “{title}”?"
       },
       "load_failed": "Couldn't load this project.",
       "retry": "Retry",
       "item_tab": {
         "title": "Projects",
         "new": "New project for this item",
-        "empty": "No projects linked to this item yet.",
-        "link_failed": "Project created, but linking it to this item failed. Link it from the project page."
-      }
+        "empty": "No projects linked to this item yet."
+      },
+      "progress_label": "Progress"
     },
     "calendar": {
       "title": "Google Calendar",
@@ -207,7 +202,12 @@
       "feed_rotate_title": "Rotate the feed link?",
       "feed_rotate_body": "A new link replaces the old one. Calendars subscribed to the old link stop updating until you re-subscribe.",
       "feed_revoke_title": "Revoke the feed link?",
-      "feed_revoke_body": "The link stops working immediately. You can create a new one later."
+      "feed_revoke_body": "The link stops working immediately. You can create a new one later.",
+      "owner_only": "Only the group owner can connect Google Calendar or change these settings.",
+      "feed_owner_only": "Only the group owner can create, rotate or revoke the feed."
+    },
+    "common": {
+      "failed": "Something went wrong. Try again."
     }
   }
 }

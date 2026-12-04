@@ -1,5 +1,6 @@
 <script setup lang="ts">
   // Add or edit a step. Pass `step` to edit; omit to add.
+  import FormCheckbox from "~/components/Form/Checkbox.vue";
   import { useI18n } from "vue-i18n";
   import { DialogRoot } from "reka-ui";
   import { Button } from "@/components/ui/button";
@@ -92,7 +93,7 @@
           <Label for="x-s-notes">{{ t("x.projects.steps.form.notes") }}</Label>
           <Textarea id="x-s-notes" v-model="form.notes" rows="2" />
         </div>
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="flex flex-col gap-1.5">
             <Label for="x-s-due">{{ t("x.projects.steps.form.due_date") }}</Label>
             <Input id="x-s-due" v-model="form.due_date" type="date" />
@@ -112,7 +113,7 @@
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <Label>{{ t("x.projects.steps.form.item") }}</Label>
+          <Label for="x-s-item">{{ t("x.projects.steps.form.item") }}</Label>
           <div
             v-if="form.entity_id"
             class="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-sm"
@@ -122,13 +123,14 @@
               {{ t("x.projects.steps.form.no_item") }}
             </Button>
           </div>
-          <ItemPicker v-else @pick="pickItem" />
+          <ItemPicker v-else input-id="x-s-item" @pick="pickItem" />
         </div>
 
-        <label v-if="form.entity_id" class="flex items-center gap-2 text-sm">
-          <input v-model="form.log_as_maintenance" type="checkbox" class="size-4" />
-          {{ t("x.projects.steps.form.log_as_maintenance") }}
-        </label>
+        <FormCheckbox
+          v-if="form.entity_id"
+          v-model="form.log_as_maintenance"
+          :label="t('x.projects.steps.form.log_as_maintenance')"
+        />
 
         <DialogFooter>
           <Button type="button" variant="ghost" @click="open = false">{{ t("x.projects.form.cancel") }}</Button>

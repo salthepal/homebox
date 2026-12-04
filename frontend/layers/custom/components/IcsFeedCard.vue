@@ -15,11 +15,14 @@
   import { toast } from "@/components/ui/sonner";
   import { useCustomApi } from "../lib/api/client";
   import type { XIcsStatus } from "../lib/api/client";
+  import { fmtInstant } from "../composables/useDates";
 
   // Read-only ICS feed (.fork/PLAN.md G4). The token is only ever shown right after it is
   // created or rotated, so the URL lives in component state and is gone on reload.
   const { t } = useI18n();
   const api = useCustomApi();
+  // Only the group owner can create, rotate or revoke (the server enforces it too).
+  const props = withDefaults(defineProps<{ canManage?: boolean }>(), { canManage: true });
 
   const status = ref<XIcsStatus | null>(null);
   const loadFailed = ref(false);
@@ -29,7 +32,7 @@
   const rotateOpen = ref(false);
 
   function when(s: string | null) {
-    return s ? new Date(s).toLocaleString() : "";
+    return fmtInstant(s, true);
   }
 
   // A request can reject outright (offline, proxy error) instead of returning an error
@@ -131,7 +134,10 @@
         {{ t("x.calendar.feed_none") }}
       </p>
 
-      <div class="flex flex-wrap gap-2">
+      <p v-if="!props.canManage" class="text-sm text-muted-foreground" data-testid="x-ics-owner-only">
+        {{ t("x.calendar.feed_owner_only") }}
+      </p>
+      <div v-else class="flex flex-wrap gap-2">
         <Button v-if="!status.exists" :disabled="busy" data-testid="x-ics-create" @click="issue(false)">
           <MdiLoading v-if="busy" class="mr-2 inline-block animate-spin" />
           {{ t("x.calendar.feed_create") }}

@@ -72,11 +72,11 @@
           <Label for="x-p-desc">{{ t("x.projects.form.description") }}</Label>
           <Textarea id="x-p-desc" v-model="form.description" rows="3" />
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div class="flex flex-col gap-1.5">
-            <Label>{{ t("x.projects.form.status") }}</Label>
+            <Label for="x-p-status">{{ t("x.projects.form.status") }}</Label>
             <Select v-model="form.status">
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="x-p-status"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="s in PROJECT_STATUSES" :key="s" :value="s">
                   {{ t(`x.projects.status.${s}`) }}
@@ -85,9 +85,9 @@
             </Select>
           </div>
           <div class="flex flex-col gap-1.5">
-            <Label>{{ t("x.projects.priority.label") }}</Label>
+            <Label for="x-p-priority">{{ t("x.projects.priority.label") }}</Label>
             <Select v-model="form.priority">
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="x-p-priority"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="p in ['0', '1', '2', '3']" :key="p" :value="p">
                   {{ t(`x.projects.priority.${p}`) }}
