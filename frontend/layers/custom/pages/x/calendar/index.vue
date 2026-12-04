@@ -20,7 +20,8 @@
   import { toast } from "@/components/ui/sonner";
   import IcsFeedCard from "../../../components/IcsFeedCard.vue";
   import { useCustomApi } from "../../../lib/api/client";
-  import type { XGcalCalendar, XGcalStatus } from "../../../lib/api/client";
+  import type { XGcalCalendar, XGcalSettings, XGcalStatus } from "../../../lib/api/client";
+  import { fmtInstant } from "../../../composables/useDates";
 
   const { t } = useI18n();
   const api = useCustomApi();
@@ -72,10 +73,9 @@
     return opts;
   });
 
+  const canManage = computed(() => !!status.value?.can_manage);
   const showSettings = computed(() => !!status.value?.connected && !status.value.broken);
-  const lastSync = computed(() =>
-    status.value?.last_sync_at ? new Date(status.value.last_sync_at).toLocaleString() : ""
-  );
+  const lastSync = computed(() => fmtInstant(status.value?.last_sync_at, true));
 
   function applyStatus(s: XGcalStatus) {
     status.value = s;
@@ -119,7 +119,8 @@
     }
     loadFailed.value = false;
     applyStatus(resp.data);
-    if (withCalendars && showSettings.value) {
+    // Listing calendars is owner-only; members see the current calendar's name in the status.
+    if (withCalendars && showSettings.value && canManage.value) {
       await loadCalendars();
     }
   }
@@ -145,7 +146,7 @@
 
   async function save() {
     saving.value = true;
-    const body: Record<string, unknown> = {
+    const body: XGcalSettings = {
       include_completed: includeCompleted.value,
       include_project_steps: includeProjectSteps.value,
       reminder_minutes: Number(reminderMinutes.value),
@@ -172,8 +173,15 @@
 
   async function syncNow() {
     syncing.value = true;
-    const resp = await api.gcalSync();
-    syncing.value = false;
+    let resp;
+    try {
+      resp = await api.gcalSync();
+    } catch {
+      toast.error(t("x.calendar.sync_failed"));
+      return;
+    } finally {
+      syncing.value = false;
+    }
     if (resp.error) {
       const partial = resp.data?.result;
       if (partial && resp.data.status) {
@@ -194,13 +202,13 @@
       await loadStatus(false);
       return;
     }
-    const r = resp.data.result;
+    const r = resp.data.result ?? { inserted: 0, patched: 0, deleted: 0 };
     if (r.inserted + r.patched + r.deleted === 0) {
       toast.success(t("x.calendar.synced_nothing"));
     } else {
       toast.success(t("x.calendar.synced", { added: r.inserted, updated: r.patched, removed: r.deleted }));
     }
-    status.value = resp.data.status;
+    if (resp.data.status) status.value = resp.data.status;
   }
 
   async function disconnect() {
@@ -295,15 +303,23 @@
           data-testid="x-gcal-stored-connection"
         >
           <p class="text-sm">{{ t("x.calendar.connected_as", { email: status.google_email || "—" }) }}</p>
-          <Button variant="outline" size="sm" data-testid="x-gcal-disconnect" @click="disconnectOpen = true">
-            {{ t("x.calendar.disconnect") }}
-          </Button>
+          <Button
+            v-if="canManage"
+            variant="outline"
+            size="sm"
+            data-testid="x-gcal-disconnect"
+            @click="disconnectOpen = true"
+            >{{ t("x.calendar.disconnect") }}</Button
+          >
         </div>
       </div>
 
       <!-- Configured, not connected. -->
       <div v-else-if="status && !status.connected" class="flex flex-col gap-3" data-testid="x-gcal-disconnected">
-        <div>
+        <p v-if="!canManage" class="text-sm text-muted-foreground" data-testid="x-gcal-owner-only">
+          {{ t("x.calendar.owner_only") }}
+        </p>
+        <div v-else>
           <Button :disabled="connecting" data-testid="x-gcal-connect" @click="connect">
             <MdiLoading v-if="connecting" class="mr-2 inline-block animate-spin" />
             {{ connecting ? t("x.calendar.connecting") : t("x.calendar.connect") }}
@@ -317,9 +333,14 @@
           <p class="text-sm" data-testid="x-gcal-account">
             {{ t("x.calendar.connected_as", { email: status.google_email || "—" }) }}
           </p>
-          <Button variant="outline" size="sm" data-testid="x-gcal-disconnect" @click="disconnectOpen = true">
-            {{ t("x.calendar.disconnect") }}
-          </Button>
+          <Button
+            v-if="canManage"
+            variant="outline"
+            size="sm"
+            data-testid="x-gcal-disconnect"
+            @click="disconnectOpen = true"
+            >{{ t("x.calendar.disconnect") }}</Button
+          >
         </div>
 
         <div
@@ -332,7 +353,8 @@
           </p>
           <p class="text-sm">{{ t("x.calendar.broken_body") }}</p>
           <p v-if="status.last_error" class="text-sm text-muted-foreground">{{ status.last_error }}</p>
-          <div>
+          <p v-if="!canManage" class="text-sm text-muted-foreground">{{ t("x.calendar.owner_only") }}</p>
+          <div v-else>
             <Button :disabled="connecting" data-testid="x-gcal-reconnect" @click="connect">
               <MdiLoading v-if="connecting" class="mr-2 inline-block animate-spin" />
               {{ t("x.calendar.reconnect") }}
@@ -341,53 +363,64 @@
         </div>
 
         <div v-if="showSettings" class="flex flex-col gap-4" data-testid="x-gcal-settings">
-          <div class="flex flex-col gap-1.5">
-            <Label for="x-gcal-calendar">{{ t("x.calendar.calendar") }}</Label>
-            <Select
-              id="x-gcal-calendar"
-              :model-value="calendarId"
-              @update:model-value="val => (calendarId = String(val || ''))"
-            >
-              <SelectTrigger data-testid="x-gcal-calendar-select">
-                <SelectValue :placeholder="t('x.calendar.calendar_placeholder')" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem v-for="c in calendars" :key="c.id" :value="c.id">
-                  {{ c.summary }}{{ c.primary ? " (" + status.google_email + ")" : "" }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <p v-if="calendarsFailed" class="text-sm text-destructive">{{ t("x.calendar.calendars_failed") }}</p>
-            <p v-else class="text-sm text-muted-foreground">{{ t("x.calendar.calendar_hint") }}</p>
+          <p v-if="!canManage" class="text-sm text-muted-foreground" data-testid="x-gcal-owner-only">
+            {{ t("x.calendar.owner_only") }}
+          </p>
+          <div v-if="!canManage" class="flex flex-col gap-1 text-sm">
+            <p>
+              <span class="text-muted-foreground">{{ t("x.calendar.calendar") }}:</span>
+              {{ status.calendar_summary || "—" }}
+            </p>
           </div>
-
-          <div class="flex flex-col gap-3">
-            <p class="text-sm font-medium">{{ t("x.calendar.options") }}</p>
-            <FormCheckbox v-model="includeCompleted" :label="t('x.calendar.include_completed')" />
-            <FormCheckbox v-model="includeProjectSteps" :label="t('x.calendar.include_project_steps')" />
+          <template v-else>
             <div class="flex flex-col gap-1.5">
-              <Label for="x-gcal-reminder">{{ t("x.calendar.reminder") }}</Label>
+              <Label for="x-gcal-calendar">{{ t("x.calendar.calendar") }}</Label>
               <Select
-                id="x-gcal-reminder"
-                :model-value="reminderMinutes"
-                @update:model-value="val => (reminderMinutes = String(val ?? '0'))"
+                id="x-gcal-calendar"
+                :model-value="calendarId"
+                @update:model-value="val => (calendarId = String(val || ''))"
               >
-                <SelectTrigger>
-                  <SelectValue />
+                <SelectTrigger data-testid="x-gcal-calendar-select">
+                  <SelectValue :placeholder="t('x.calendar.calendar_placeholder')" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem v-for="o in reminderOptions" :key="o.value" :value="o.value">{{ o.label }}</SelectItem>
+                  <SelectItem v-for="c in calendars" :key="c.id" :value="c.id">
+                    {{ c.summary }}{{ c.primary ? " (" + status.google_email + ")" : "" }}
+                  </SelectItem>
                 </SelectContent>
               </Select>
+              <p v-if="calendarsFailed" class="text-sm text-destructive">{{ t("x.calendar.calendars_failed") }}</p>
+              <p v-else class="text-sm text-muted-foreground">{{ t("x.calendar.calendar_hint") }}</p>
             </div>
-          </div>
 
-          <div>
-            <Button :disabled="saving" data-testid="x-gcal-save" @click="save">
-              <MdiLoading v-if="saving" class="mr-2 inline-block animate-spin" />
-              {{ t("x.calendar.save") }}
-            </Button>
-          </div>
+            <div class="flex flex-col gap-3">
+              <p class="text-sm font-medium">{{ t("x.calendar.options") }}</p>
+              <FormCheckbox v-model="includeCompleted" :label="t('x.calendar.include_completed')" />
+              <FormCheckbox v-model="includeProjectSteps" :label="t('x.calendar.include_project_steps')" />
+              <div class="flex flex-col gap-1.5">
+                <Label for="x-gcal-reminder">{{ t("x.calendar.reminder") }}</Label>
+                <Select
+                  id="x-gcal-reminder"
+                  :model-value="reminderMinutes"
+                  @update:model-value="val => (reminderMinutes = String(val ?? '0'))"
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem v-for="o in reminderOptions" :key="o.value" :value="o.value">{{ o.label }}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <Button :disabled="saving" data-testid="x-gcal-save" @click="save">
+                <MdiLoading v-if="saving" class="mr-2 inline-block animate-spin" />
+                {{ t("x.calendar.save") }}
+              </Button>
+            </div>
+          </template>
 
           <div class="flex flex-col gap-1 rounded-md border p-4 text-sm" data-testid="x-gcal-sync-status">
             <p class="font-medium">{{ t("x.calendar.status") }}</p>
@@ -415,7 +448,7 @@
         </div>
       </template>
 
-      <IcsFeedCard v-if="!loading" />
+      <IcsFeedCard v-if="!loading" :can-manage="loadFailed || canManage" />
     </BaseContainer>
 
     <AlertDialog v-model:open="disconnectOpen">

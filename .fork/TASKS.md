@@ -287,10 +287,28 @@ before).
   - `app/api/x_helpers_test.go` (`decodeBody`, `setGroupRole`); `x_harmonize_test.go`. The test app's user is an owner.
   - `XPing` uses `group_id`. Hiding owner-only controls in the UI (`can_manage`) is X5.
 
-### [ ] X5 · Frontend fixes + harmonization
+### [x] X5 · Frontend fixes + harmonization
 - Every mutating call is wrapped (toast on network errors, flags reset); `useConfirm` for deletes.
 - Use upstream `BaseCard`/`BaseSectionHeader`, `fmtDate`/currency helpers, and the server-computed progress/costs.
 - The item tab creates with `entity_ids`; a11y fixes; locale cleanup; TS type fixes.
+- **Status:** done.
+  - `composables/useAction.ts` (busy flag that always resets, toast with the server's `{error}` message or a fallback)
+    is used by the board, the detail page and the item tab. Loads and "Sync now" also survive rejected requests.
+  - Project and step deletes use upstream's `useConfirm` (the hand-made AlertDialog is gone). ICS/disconnect keep
+    their dialogs because they carry options.
+  - Dates go through upstream `fmtDate` (`composables/useDates.ts`: `fmtDay`, `fmtInstant`), so the locale override applies.
+    Money already used upstream's currency (`useMoney`).
+  - `lib/projects.ts` reads `progress`, `est_cost_total`, `actual_cost_total` and `all_steps_complete` from the server;
+    `formatDate`/`formatTimestamp` are gone; `localDay()` is new. Tests updated.
+  - The complete dialog has a "Done on" date (local today, max today) sent as `date` (X3).
+  - The item tab creates the project with `entity_ids` in one request.
+  - Calendar page: `can_manage` hides connect/reconnect/settings/disconnect and the ICS create/rotate/revoke
+    buttons for non-owners, with an "owner only" note.
+  - a11y: ItemPicker is a labelled combobox with arrow-key/Escape handling; form labels point at their controls;
+    progress bars are named; `FormCheckbox` replaces raw checkboxes; the step and project forms stack on phones.
+  - Unused locale keys removed; `x.common.failed` added. `ping()`/`XPing` removed; `XGcalSyncResult` fields optional.
+  - `BaseCard` was not adopted: the board's cards are links and the sections are tinted columns, which `BaseCard` doesn't fit.
+  - Checked in Playwright against Postgres. Screenshots are in `.fork/screenshots/x5/`.
 
 ### [ ] X6 · ICS feed: project steps
 - 📋 step events in the ICS feed, sharing the mapping with Google Calendar and honouring the group's include options.

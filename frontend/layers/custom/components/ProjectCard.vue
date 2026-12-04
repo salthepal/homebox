@@ -3,7 +3,8 @@
   import { Badge } from "@/components/ui/badge";
   import { Progress } from "@/components/ui/progress";
   import type { XProject } from "../lib/api/client";
-  import { formatDate, projectCosts, projectProgress } from "../lib/projects";
+  import { projectCosts, projectProgress } from "../lib/projects";
+  import { fmtDay } from "../composables/useDates";
   import { useItemNames } from "../composables/useItemNames";
   import { useMoney } from "../composables/useMoney";
 
@@ -39,27 +40,21 @@
     </div>
 
     <div class="flex flex-col gap-1">
-      <Progress :model-value="progress.percent" />
-      <span class="text-xs text-muted-foreground">
-        {{
-          progress.total === 0
-            ? t("x.projects.card.no_steps")
-            : t("x.projects.card.progress", { done: progress.done, total: progress.total })
-        }}
-      </span>
+      <Progress :model-value="progress.percent" :aria-label="t('x.projects.progress_label')" />
+      <span class="text-xs text-muted-foreground">{{
+        progress.total === 0
+          ? t("x.projects.card.no_steps")
+          : t("x.projects.card.progress", { done: progress.done, total: progress.total })
+      }}</span>
     </div>
 
     <div class="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
-      <span :class="costs.overBudget ? 'font-medium text-destructive' : ''">
-        {{
-          costs.budget !== null
-            ? t("x.projects.card.cost", { actual: formatMoney(costs.actual), budget: formatMoney(costs.budget) })
-            : t("x.projects.card.cost_no_budget", { actual: formatMoney(costs.actual) })
-        }}
-      </span>
-      <span v-if="project.target_date">{{
-        t("x.projects.card.target", { date: formatDate(project.target_date) })
+      <span :class="costs.overBudget ? 'font-medium text-destructive' : ''">{{
+        costs.budget !== null
+          ? t("x.projects.card.cost", { actual: formatMoney(costs.actual), budget: formatMoney(costs.budget) })
+          : t("x.projects.card.cost_no_budget", { actual: formatMoney(costs.actual) })
       }}</span>
+      <span v-if="project.target_date">{{ t("x.projects.card.target", { date: fmtDay(project.target_date) }) }}</span>
     </div>
 
     <div v-if="project.entity_ids.length" class="flex flex-wrap gap-1">

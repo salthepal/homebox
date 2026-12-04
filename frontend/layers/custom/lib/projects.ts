@@ -42,44 +42,41 @@ export function safeHttpUrl(v: string | null | undefined): string | null {
   }
 }
 
-export function formatDate(v: string | null | undefined): string {
-  const d = toDateInput(v);
-  if (!d) return "";
-  const [y, m, day] = d.split("-").map(Number);
-  return new Date(y!, m! - 1, day).toLocaleDateString();
+/** The viewer's calendar date as "YYYY-MM-DD" (not the UTC date, which is a day ahead in US evenings). */
+export function localDay(d: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** Formats an RFC3339 instant (started_at, completed_at) in the viewer's timezone. */
-export function formatTimestamp(v: string | null | undefined): string {
-  if (!v || v.startsWith("0001-01-01")) return "";
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString();
-}
-
-export function isStepFinished(s: XProjectStep): boolean {
+export function isStepFinished(s: Pick<XProjectStep, "status">): boolean {
   return s.status === "done" || s.status === "skipped";
 }
 
-export function projectProgress(p: Pick<XProject, "steps">): { done: number; total: number; percent: number } {
-  const total = p.steps.length;
-  const done = p.steps.filter(isStepFinished).length;
+// Progress and costs come from the server (progress, est_cost_total, actual_cost_total,
+// all_steps_complete), so the board, the detail page and API clients always agree.
+
+export function projectProgress(p: Pick<XProject, "progress">): { done: number; total: number; percent: number } {
+  const { done, total } = p.progress;
   return { done, total, percent: total === 0 ? 0 : Math.round((done / total) * 100) };
 }
 
-export function projectCosts(p: Pick<XProject, "steps" | "budget">): {
+export function projectCosts(p: Pick<XProject, "est_cost_total" | "actual_cost_total" | "budget">): {
   estimated: number;
   actual: number;
   budget: number | null;
   overBudget: boolean;
 } {
-  const estimated = p.steps.reduce((sum, s) => sum + (s.est_cost ?? 0), 0);
-  const actual = p.steps.reduce((sum, s) => sum + (s.actual_cost ?? 0), 0);
-  return { estimated, actual, budget: p.budget, overBudget: p.budget !== null && actual > p.budget };
+  return {
+    estimated: p.est_cost_total,
+    actual: p.actual_cost_total,
+    budget: p.budget,
+    overBudget: p.budget !== null && p.actual_cost_total > p.budget,
+  };
 }
 
 /** True when every step is done or skipped (and there is at least one) but the project is still open. */
-export function shouldPromptDone(p: Pick<XProject, "steps" | "status">): boolean {
-  return p.steps.length > 0 && p.steps.every(isStepFinished) && p.status !== "done" && p.status !== "cancelled";
+export function shouldPromptDone(p: Pick<XProject, "all_steps_complete" | "status">): boolean {
+  return p.all_steps_complete && p.status !== "done" && p.status !== "cancelled";
 }
 
 export function groupByStatus(projects: XProject[]): Record<XProjectStatus, XProject[]> {

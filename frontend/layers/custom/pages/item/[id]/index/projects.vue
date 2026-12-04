@@ -5,12 +5,12 @@
   import BaseContainer from "@/components/Base/Container.vue";
   import BaseSectionHeader from "@/components/Base/SectionHeader.vue";
   import { Button } from "@/components/ui/button";
-  import { toast } from "@/components/ui/sonner";
   import MdiPlus from "~icons/mdi/plus";
   import type { XProject, XProjectInput } from "../../../../lib/api/client";
   import { useCustomApi } from "../../../../lib/api/client";
   import ProjectCard from "../../../../components/ProjectCard.vue";
   import ProjectFormDialog from "../../../../components/ProjectFormDialog.vue";
+  import { useAction } from "../../../../composables/useAction";
 
   const props = defineProps<{ item: EntityOut }>();
 
@@ -22,31 +22,28 @@
   const { data: projects, refresh } = await useAsyncData(
     () => `x-item-projects-${props.item.id}`,
     async () => {
-      const resp = await api.projectsForEntity(props.item.id);
-      loadFailed.value = resp.error;
-      return resp.error ? ([] as XProject[]) : (resp.data ?? []);
+      try {
+        const resp = await api.projectsForEntity(props.item.id);
+        loadFailed.value = resp.error;
+        return resp.error ? ([] as XProject[]) : (resp.data ?? []);
+      } catch {
+        loadFailed.value = true;
+        return [] as XProject[];
+      }
     },
     { watch: [() => props.item.id] }
   );
 
   const showNew = ref(false);
-  const saving = ref(false);
+  const { busy: saving, run } = useAction();
 
+  // The project is created already linked to this item (one request, nothing half-done).
   async function create(input: XProjectInput) {
-    saving.value = true;
-    const created = await api.createProject(input);
-    if (created.error) {
-      saving.value = false;
-      toast.error(t("x.projects.toast.failed"));
-      return;
-    }
-    const linked = await api.setProjectEntities(created.data.id, [props.item.id]);
-    saving.value = false;
-    if (linked.error) {
-      toast.error(t("x.projects.item_tab.link_failed"));
-    } else {
-      toast.success(t("x.projects.toast.created"));
-    }
+    const created = await run(() => api.createProject({ ...input, entity_ids: [props.item.id] }), {
+      success: t("x.projects.toast.created"),
+      failed: t("x.projects.toast.failed"),
+    });
+    if (!created) return;
     showNew.value = false;
     await refresh();
     await router.push(`/x/projects/${created.data.id}`);

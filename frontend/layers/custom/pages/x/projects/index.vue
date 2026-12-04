@@ -3,13 +3,13 @@
   import BaseContainer from "@/components/Base/Container.vue";
   import BaseSectionHeader from "@/components/Base/SectionHeader.vue";
   import { Button } from "@/components/ui/button";
-  import { toast } from "@/components/ui/sonner";
   import MdiPlus from "~icons/mdi/plus";
   import type { XProject, XProjectInput } from "../../../lib/api/client";
   import { useCustomApi } from "../../../lib/api/client";
   import { PROJECT_STATUSES, groupByStatus } from "../../../lib/projects";
   import ProjectCard from "../../../components/ProjectCard.vue";
   import ProjectFormDialog from "../../../components/ProjectFormDialog.vue";
+  import { useAction } from "../../../composables/useAction";
 
   const { t } = useI18n();
   const api = useCustomApi();
@@ -24,9 +24,14 @@
 
   const loadFailed = ref(false);
   const { data: projects, refresh } = await useAsyncData("x-projects", async () => {
-    const resp = await api.listProjects();
-    loadFailed.value = resp.error;
-    return resp.error ? ([] as XProject[]) : (resp.data ?? []);
+    try {
+      const resp = await api.listProjects();
+      loadFailed.value = resp.error;
+      return resp.error ? ([] as XProject[]) : (resp.data ?? []);
+    } catch {
+      loadFailed.value = true;
+      return [] as XProject[];
+    }
   });
 
   const grouped = computed(() => groupByStatus(projects.value ?? []));
@@ -36,17 +41,14 @@
   );
 
   const showNew = ref(false);
-  const saving = ref(false);
+  const { busy: saving, run } = useAction();
 
   async function create(input: XProjectInput) {
-    saving.value = true;
-    const resp = await api.createProject(input);
-    saving.value = false;
-    if (resp.error) {
-      toast.error(t("x.projects.toast.failed"));
-      return;
-    }
-    toast.success(t("x.projects.toast.created"));
+    const resp = await run(() => api.createProject(input), {
+      success: t("x.projects.toast.created"),
+      failed: t("x.projects.toast.failed"),
+    });
+    if (!resp) return;
     showNew.value = false;
     await refresh();
     await router.push(`/x/projects/${resp.data.id}`);
@@ -67,7 +69,12 @@
         </Button>
       </div>
 
-      <p v-if="loadFailed" class="text-sm text-destructive">{{ t("x.projects.load_error") }}</p>
+      <div v-if="loadFailed" class="flex flex-col items-start gap-2 text-sm text-destructive">
+        <p>{{ t("x.projects.load_error") }}</p>
+        <Button variant="outline" size="sm" data-testid="x-projects-retry" @click="refresh()">{{
+          t("x.projects.retry")
+        }}</Button>
+      </div>
       <p v-else-if="!(projects ?? []).length" class="text-muted-foreground" data-testid="x-projects-empty">
         {{ t("x.projects.empty") }}
       </p>
