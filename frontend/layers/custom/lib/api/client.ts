@@ -4,7 +4,7 @@ import { BaseAPI, route } from "~~/lib/api/base";
 
 export type XPing = {
   ok: boolean;
-  groupId: string;
+  group_id: string;
   schema: string;
 };
 

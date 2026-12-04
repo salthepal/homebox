@@ -273,10 +273,18 @@ before).
 - **Tests:** `projects/fixes_test.go`, `gcal/lock_test.go` (`-race`). BE + BE-PG pass.
 - The frontend sending `date` is X5.
 
-### [ ] X4 · Backend harmonization
+### [x] X4 · Backend harmonization
 - One strict decoder and error mapper for all features; ICS issue returns `ics.Status` + `url`; ping `group_id`.
 - gcal manage (connect/disconnect/settings) becomes owner-only like the ICS feed (behaviour change); "Sync now" stays any-member.
 - Structured log fields; shared test helpers.
+- **Status:** done.
+  - `internal/custom/api/httpx.go` holds `decode[T]` (strict, 1 MiB), `mapErr` (projects + gcal + `ErrForbidden`),
+    the `Groups` interface and `requireOwner` (fails closed). `gcalError` and ICS's own owner check are gone.
+  - gcal connect/calendars/settings/disconnect answer 403 to non-owners; status carries `can_manage`.
+    `Deps.IcsGroups` is now `Deps.Groups`.
+  - Ping returns `group_id`. Projects warnings log `group_id`/`project_id`/`step_id`.
+  - `app/api/x_helpers_test.go` (`decodeBody`, `setGroupRole`); `x_harmonize_test.go`. The test app's user is an owner.
+  - `XPing` uses `group_id`. Hiding owner-only controls in the UI (`can_manage`) is X5.
 
 ### [ ] X5 · Frontend fixes + harmonization
 - Every mutating call is wrapped (toast on network errors, flags reset); `useConfirm` for deletes.
@@ -291,7 +299,7 @@ before).
 - Board UI: search, status filter and sort, all reflected in the URL.
 
 ### [ ] X8 · Recurring maintenance
-- `x_maintenance_schedules` (migration `00006`): every N days/weeks/months/years, anchored on completion or fixed.
+- `x_maintenance_schedules` (migration `00005`): every N days/weeks/months/years, anchored on completion or fixed.
 - Each active schedule keeps exactly one open upstream scheduled maintenance entry and creates the next one when it is completed.
 - Triggers: ent hook + hourly task + daily orphan sweep.
 - API `/recurring`, an item tab "Recurring", and a `/x/recurring` page.

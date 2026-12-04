@@ -19,7 +19,6 @@ import (
 	xconfig "github.com/sysadminsmedia/homebox/backend/internal/custom/config"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ics"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/upstream"
-	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/usergroup"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/repo"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/types"
 	"github.com/sysadminsmedia/homebox/backend/internal/web/mid"
@@ -40,7 +39,7 @@ func newIcsEnv(t *testing.T, limiter *ics.Limiter, opts ...func(*xapi.Deps)) ics
 	a, token, gid, deps := newCustomTestApp(t)
 	deps.Config = xconfig.Config{PublicBaseURL: gcalTestBaseURL}
 	deps.IcsFeed = upstream.NewMaintenanceReader(a.db)
-	deps.IcsGroups = upstream.NewGroups(a.db)
+	deps.Groups = upstream.NewGroups(a.db)
 	deps.IcsLimiter = limiter
 	for _, o := range opts {
 		o(&deps)
@@ -53,16 +52,7 @@ func newIcsEnv(t *testing.T, limiter *ics.Limiter, opts ...func(*xapi.Deps)) ics
 }
 
 // setOwner makes the test user an owner of (true) or an ordinary member of (false) its group.
-func (e icsEnv) setOwner(t *testing.T, owner bool) {
-	t.Helper()
-	role := usergroup.RoleUser
-	if owner {
-		role = usergroup.RoleOwner
-	}
-	n, err := e.a.db.UserGroup.Update().Where(usergroup.GroupID(e.gid)).SetRole(role).Save(context.Background())
-	require.NoError(t, err)
-	require.Positive(t, n)
-}
+func (e icsEnv) setOwner(t *testing.T, owner bool) { setGroupRole(t, e.a, e.gid, owner) }
 
 func (e icsEnv) get(path string, hdr map[string]string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, path, nil)

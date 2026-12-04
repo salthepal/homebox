@@ -168,7 +168,8 @@ func (s *Service) discard(gid, pid uuid.UUID) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := s.repo.DeleteProject(ctx, gid, pid); err != nil {
-		log.Warn().Err(err).Msg("projects: failed to delete half-created project")
+		log.Warn().Err(err).Str("group_id", gid.String()).Str("project_id", pid.String()).
+			Msg("projects: failed to delete half-created project")
 	}
 }
 
@@ -405,7 +406,8 @@ func (s *Service) CompleteStep(ctx context.Context, gid, pid, sid uuid.UUID, in 
 	if err != nil {
 		// Undo the upstream entry so a retry doesn't log it twice.
 		if derr := s.maint.Delete(ctx, gid, mid); derr != nil {
-			log.Warn().Err(derr).Msg("projects: failed to roll back maintenance entry")
+			log.Warn().Err(derr).Str("group_id", gid.String()).Str("step_id", sid.String()).
+				Str("maintenance_entry_id", mid.String()).Msg("projects: failed to roll back maintenance entry")
 		}
 		s.release(gid, pid, sid, prev)
 		return Step{}, err
@@ -421,7 +423,8 @@ func (s *Service) release(gid, pid, sid uuid.UUID, prev Step) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), 10*time.Second)
 	defer cancel()
 	if err := s.repo.ReleaseStep(ctx, gid, pid, sid, prev); err != nil {
-		log.Warn().Err(err).Msg("projects: failed to revert step claim")
+		log.Warn().Err(err).Str("group_id", gid.String()).Str("project_id", pid.String()).
+			Str("step_id", sid.String()).Msg("projects: failed to revert step claim")
 	}
 }
 

@@ -60,7 +60,7 @@ func newGcalAPI(t *testing.T, configured bool) *gcalAPI {
 
 	r := chi.NewRouter()
 	chain := errchain.New(mid.Errors(zerolog.Nop()))
-	mountCustomRoutes(a, r, chain, xapi.Deps{Ent: deps.Ent, Config: deps.Config, Gcal: deps.Gcal})
+	mountCustomRoutes(a, r, chain, xapi.Deps{Ent: deps.Ent, Config: deps.Config, Gcal: deps.Gcal, Groups: deps.Groups})
 	return &gcalAPI{t: t, r: r, token: token, fake: fake}
 }
 
@@ -84,13 +84,6 @@ func (g *gcalAPI) do(method, path string, body any, authed bool) *httptest.Respo
 	rec := httptest.NewRecorder()
 	g.r.ServeHTTP(rec, req)
 	return rec
-}
-
-func decodeBody[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
-	t.Helper()
-	var v T
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &v), rec.Body.String())
-	return v
 }
 
 func TestCustomGcalRequiresAuthExceptCallback(t *testing.T) {
@@ -226,7 +219,7 @@ func TestCustomGcalCallbackRejectsNonMember(t *testing.T) {
 	opts := realGcalOptions(a, fake)
 	r := chi.NewRouter()
 	chain := errchain.New(mid.Errors(zerolog.Nop()))
-	mountCustomRoutes(a, r, chain, xapi.Deps{Ent: deps.Ent, Config: cfg, Gcal: opts})
+	mountCustomRoutes(a, r, chain, xapi.Deps{Ent: deps.Ent, Config: cfg, Gcal: opts, Groups: deps.Groups})
 
 	// A signed state for a user who is not in the group (e.g. removed after clicking Connect).
 	state, err := gcal.SignState(key, uuid.New(), gid, time.Now())

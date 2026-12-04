@@ -13,8 +13,9 @@ if a route is registered in code but has no `### METHOD /path` section here (or 
 - **JSON:** snake_case. Dates are `"YYYY-MM-DD"` (date-only, no time zone). Timestamps are RFC 3339.
   Money is a JSON number with at most 2 decimals, `0 <= x < 1e12`. More decimals or a negative value
   is a 400; values are never rounded.
-- **Bodies (projects routes):** exactly one JSON value, at most 1 MiB. Unknown fields are a 400.
-- **Errors:** upstream's error shape, `{"error": "<message>"}`, with these statuses:
+- **Bodies:** exactly one JSON value, at most 1 MiB. Unknown fields are a 400 (every route with a body).
+- **Errors:** upstream's error shape, `{"error": "<message>"}`, from one mapper shared by all features
+  (`internal/custom/api/httpx.go`), with these statuses:
   - 400: validation
   - 401: not logged in
   - 403: not the owner
@@ -28,7 +29,7 @@ if a route is registered in code but has no `### METHOD /path` section here (or 
 ### GET /api/v1/x/ping
 Proves routing, auth, tenant and the custom DB. Response:
 ```json
-{"ok": true, "groupId": "<uuid>", "schema": "<x_meta schema value>"}
+{"ok": true, "group_id": "<uuid>", "schema": "<x_meta schema value>"}
 ```
 
 ## Projects
@@ -128,14 +129,17 @@ Projects linked to an item. Response: `[Project]`.
 **Status object:**
 ```json
 {"enabled","missing":["HBOX_X_..."],"redirect_uri","connected","broken","google_email","calendar_id",
- "calendar_summary","include_completed","include_project_steps","reminder_minutes","last_sync_at","last_error"}
+ "calendar_summary","include_completed","include_project_steps","reminder_minutes","last_sync_at","last_error",
+ "can_manage"}
 ```
+`can_manage` is true when the caller owns the group. Connecting, picking a calendar, changing settings and
+disconnecting are **owner-only**; any member can see the status and press "Sync now".
 
 ### GET /api/v1/x/gcal/status
 Response: `Status`. Works when Google isn't configured; `missing` then lists the variables to set.
 
 ### POST /api/v1/x/gcal/connect
-Response: `{"url": "<Google consent URL>"}`. The browser goes there. **409** if Google isn't configured.
+**Owner.** Response: `{"url": "<Google consent URL>"}`. The browser goes there. **409** if Google isn't configured.
 
 ### GET /api/v1/x/gcal/callback
 Auth: **signed state** (no bearer). This is the OAuth redirect target. It validates the state and the
@@ -143,11 +147,11 @@ caller's group membership, stores the encrypted refresh token, then redirects to
 `/x/calendar?connected=1` or `/x/calendar?error=denied|state|membership|failed`.
 
 ### GET /api/v1/x/gcal/calendars
-Response: `{"calendars": [{"id","summary","accessRole","primary"}]}`. Only calendars the account can
+**Owner.** Response: `{"calendars": [{"id","summary","accessRole","primary"}]}`. Only calendars the account can
 write to are listed.
 
 ### PUT /api/v1/x/gcal/settings
-Partial update, body:
+**Owner.** Partial update, body:
 ```json
 {"calendar_id","include_completed","include_project_steps","reminder_minutes"}
 ```
@@ -158,11 +162,11 @@ Partial update, body:
 Queues a sync. Response: `Status`.
 
 ### POST /api/v1/x/gcal/disconnect
-Body (optional): `{"remove_events": true}`. Removes only Homebox-owned events, never the calendar.
+**Owner.** Body (optional): `{"remove_events": true}`. Removes only Homebox-owned events, never the calendar.
 Response: `{"removed_events": 0, "remove_skipped": false}`.
 
 ### POST /api/v1/x/gcal/sync
-Syncs now. Response:
+Any member. Syncs now. Response:
 ```json
 {"result":{"inserted","patched","deleted","relinked","unchanged"},"status":Status}
 ```

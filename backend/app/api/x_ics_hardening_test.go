@@ -43,7 +43,7 @@ func TestCustomIcsFeedOnlyOwnersManage(t *testing.T) {
 
 // With no group adapter wired, management fails closed.
 func TestCustomIcsFeedManagementFailsClosedWithoutGroups(t *testing.T) {
-	e := newIcsEnv(t, nil, func(d *xapi.Deps) { d.IcsGroups = nil })
+	e := newIcsEnv(t, nil, func(d *xapi.Deps) { d.Groups = nil })
 	assert.Equal(t, http.StatusForbidden, e.do(http.MethodPost, "/api/v1/x/calendar/feed", true).Code)
 	assert.Equal(t, http.StatusForbidden, e.do(http.MethodDelete, "/api/v1/x/calendar/feed", true).Code)
 }
