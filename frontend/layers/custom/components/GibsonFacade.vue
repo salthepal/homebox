@@ -119,18 +119,35 @@
     <rect class="stone" x="316" y="345" width="17" height="6" />
 
     <!-- full-height brick piers with stone caps -->
-    <g v-for="p in [{ x: 45, w: 23 }, { x: 191, w: 20 }, { x: 331, w: 24 }]" :key="p.x">
+    <g
+      v-for="p in [
+        { x: 45, w: 23 },
+        { x: 191, w: 20 },
+        { x: 331, w: 24 },
+      ]"
+      :key="p.x"
+    >
       <rect class="brick" :x="p.x" y="258" :width="p.w" height="147" />
       <rect class="stone" :x="p.x - 2" y="252" :width="p.w + 4" height="8" />
       <rect class="stone" :x="p.x - 2" y="330" :width="p.w + 4" height="8" />
     </g>
 
     <!-- three pendant lanterns -->
-    <g v-for="l in [{ x: 108, y: 268 }, { x: 150, y: 268 }, { x: 277, y: 280 }]" :key="l.x">
+    <g
+      v-for="l in [
+        { x: 108, y: 268 },
+        { x: 150, y: 268 },
+        { x: 277, y: 280 },
+      ]"
+      :key="l.x"
+    >
       <circle class="halo" :cx="l.x" :cy="l.y + 8" r="13" />
       <line class="iron-line" :x1="l.x" y1="260" :x2="l.x" :y2="l.y" />
       <rect class="iron" :x="l.x - 2.5" :y="l.y" width="5" height="3" />
-      <path class="glow" :d="`M${l.x - 2.5},${l.y + 3} C${l.x - 9},${l.y + 6} ${l.x - 9},${l.y + 15} ${l.x - 6},${l.y + 17} H${l.x + 6} C${l.x + 9},${l.y + 15} ${l.x + 9},${l.y + 6} ${l.x + 2.5},${l.y + 3} Z`" />
+      <path
+        class="glow"
+        :d="`M${l.x - 2.5},${l.y + 3} C${l.x - 9},${l.y + 6} ${l.x - 9},${l.y + 15} ${l.x - 6},${l.y + 17} H${l.x + 6} C${l.x + 9},${l.y + 15} ${l.x + 9},${l.y + 6} ${l.x + 2.5},${l.y + 3} Z`"
+      />
       <circle class="iron" :cx="l.x" :cy="l.y + 19" r="1.5" />
     </g>
 
