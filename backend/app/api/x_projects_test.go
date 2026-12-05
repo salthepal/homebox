@@ -33,6 +33,7 @@ const (
 	jTitle       = "title"
 	jLogAsMaint  = "log_as_maintenance"
 	jDueDate     = "due_date"
+	jPriority    = "priority"
 	hIfNoneMatch = "If-None-Match"
 )
 
@@ -154,7 +155,7 @@ func TestCustomProjectsHappyPath(t *testing.T) {
 
 	// Create.
 	p := e.createProject(e.tokA, map[string]any{
-		"name": "Upgrade NAS to 10GbE", "description": "faster", "priority": 2,
+		"name": "Upgrade NAS to 10GbE", "description": "faster", jPriority: 2,
 		"target_date": "2027-03-14", "budget": 300.5,
 	})
 	assert.Equal(t, "idea", p.Status)
@@ -249,7 +250,7 @@ func TestCustomProjectsHappyPath(t *testing.T) {
 
 	// Update the project (the UI's "mark done" prompt).
 	rec = e.do(http.MethodPut, fmt.Sprintf("/projects/%s", p.ID), e.tokA, map[string]any{
-		"name": "Upgrade NAS to 10GbE", jStatus: "done", "priority": 2,
+		"name": "Upgrade NAS to 10GbE", jStatus: "done", jPriority: 2,
 	})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	got = decodeBody[xapi.ProjectDTO](t, rec)
@@ -398,7 +399,7 @@ func TestCustomProjectsValidationAndAuth(t *testing.T) {
 	}{
 		{"empty name", http.MethodPost, pathProjects, map[string]any{"name": " "}},
 		{"bad status", http.MethodPost, pathProjects, map[string]any{"name": "x", jStatus: "bogus"}},
-		{"bad priority", http.MethodPost, pathProjects, map[string]any{"name": "x", "priority": 9}},
+		{"bad priority", http.MethodPost, pathProjects, map[string]any{"name": "x", jPriority: 9}},
 		{"bad date", http.MethodPost, pathProjects, map[string]any{"name": "x", "target_date": "tomorrow"}},
 		{"unknown field", http.MethodPost, pathProjects, map[string]any{"name": "x", "nope": 1}},
 		{"malformed json", http.MethodPost, pathProjects, "{not json"},

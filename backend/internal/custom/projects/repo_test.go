@@ -85,7 +85,7 @@ func TestXProjectsCRUD(t *testing.T) {
 	all, err := r.ListProjects(ctx, gid, projects.ListFilter{})
 	require.NoError(t, err)
 	assert.Len(t, all, 2)
-	planning, err := r.ListProjects(ctx, gid, projects.ListFilter{Status: projects.StatusPlanning})
+	planning, err := r.ListProjects(ctx, gid, projects.ListFilter{Statuses: []string{projects.StatusPlanning}})
 	require.NoError(t, err)
 	require.Len(t, planning, 1)
 	assert.Equal(t, "Other", planning[0].Name)

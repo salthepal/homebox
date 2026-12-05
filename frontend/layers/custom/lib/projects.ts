@@ -1,5 +1,5 @@
 // Pure helpers shared by the Projects UI (pages, cards, and the P4 item tab).
-import type { XProject, XProjectStatus, XProjectStep, XStepStatus } from "./api/client";
+import type { XProject, XProjectSort, XProjectStatus, XProjectStep, XStepStatus } from "./api/client";
 
 export const PROJECT_STATUSES: XProjectStatus[] = ["idea", "planning", "in_progress", "on_hold", "done", "cancelled"];
 export const STEP_STATUSES: XStepStatus[] = ["todo", "doing", "blocked", "done", "skipped"];
@@ -79,12 +79,46 @@ export function shouldPromptDone(p: Pick<XProject, "all_steps_complete" | "statu
   return p.all_steps_complete && p.status !== "done" && p.status !== "cancelled";
 }
 
+export const PROJECT_SORTS: XProjectSort[] = ["priority", "target_date", "updated", "name", "created"];
+/** The board's default order (urgent first), which is not the API's default (newest first). */
+export const DEFAULT_BOARD_SORT: XProjectSort = "priority";
+
+export type BoardQuery = { q: string; statuses: XProjectStatus[]; sort: XProjectSort };
+
+type RouteQuery = Record<string, string | null | Array<string | null> | undefined>;
+
+function first(v: RouteQuery[string]): string {
+  return (Array.isArray(v) ? v[0] : v) ?? "";
+}
+
+/** Reads the board's filters from the URL query (?q=&status=a,b&sort=), dropping junk. */
+export function parseBoardQuery(query: RouteQuery): BoardQuery {
+  const statuses = first(query.status)
+    .split(",")
+    .filter((s): s is XProjectStatus => (PROJECT_STATUSES as string[]).includes(s));
+  const sort = first(query.sort);
+  return {
+    q: first(query.q),
+    statuses: [...new Set(statuses)],
+    sort: (PROJECT_SORTS as string[]).includes(sort) ? (sort as XProjectSort) : DEFAULT_BOARD_SORT,
+  };
+}
+
+/** The URL query for a board state; defaults are left out so a plain /x/projects stays clean. */
+export function boardQueryToRoute(b: BoardQuery): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (b.q.trim()) out.q = b.q.trim();
+  if (b.statuses.length) out.status = PROJECT_STATUSES.filter(s => b.statuses.includes(s)).join(",");
+  if (b.sort !== DEFAULT_BOARD_SORT) out.sort = b.sort;
+  return out;
+}
+
+/** Groups projects into status columns, keeping the order they arrive in (the server sorts). */
 export function groupByStatus(projects: XProject[]): Record<XProjectStatus, XProject[]> {
   const out = Object.fromEntries(PROJECT_STATUSES.map(s => [s, [] as XProject[]])) as Record<
     XProjectStatus,
     XProject[]
   >;
   for (const p of projects) out[p.status]?.push(p);
-  for (const s of PROJECT_STATUSES) out[s].sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name));
   return out;
 }

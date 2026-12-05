@@ -318,9 +318,16 @@ before).
   apply when a connection row exists. Steps share the 5000 cap (maintenance first, then nearest to today).
   Tests: `app/api/x_ics_steps_test.go` (SQLite + Postgres). The calendar page says the options apply to the feed too.
 
-### [ ] X7 · Projects board search/sort
+### [x] X7 · Projects board search/sort
 - `GET /projects` takes `q`, repeatable `status`, `entity_id` and `sort`.
 - Board UI: search, status filter and sort, all reflected in the URL.
+- **Status:** done. `projects.ListFilter` has `Statuses`, `Q` (ent `ContainsFold`), `EntityID` and `Sort`.
+  Sorting is done in Go, so both dialects agree on case and NULL ordering. `ListByEntity` now reuses `ListProjects`.
+  `include_steps=false` drops step bodies but keeps the counts. On the board: a debounced search, status chips
+  (`aria-pressed`, check icon), a sort select (default Priority), "Clear filters" and a no-match message, all in
+  `?q=&status=a,b&sort=`. The board asks for `include_steps=false`. `groupByStatus` keeps the server's order.
+  Tests: `projects/list_test.go` (both DBs), `app/api/x_projects_list_test.go`, vitest for the URL helpers.
+  Checked in Playwright; screenshots in `.fork/screenshots/x7/`.
 
 ### [ ] X8 · Recurring maintenance
 - `x_maintenance_schedules` (migration `00005`): every N days/weeks/months/years, anchored on completion or fixed.

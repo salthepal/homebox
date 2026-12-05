@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/sysadminsmedia/homebox/backend/internal/core/services"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/projects"
+	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 	"github.com/sysadminsmedia/homebox/backend/internal/web/adapters"
 )
 
@@ -243,17 +245,60 @@ func mountProjects(r chi.Router, chain *errchain.ErrChain, userMW []errchain.Mid
 
 func (h projectHandlers) list(w http.ResponseWriter, r *http.Request) error {
 	gid := services.NewContext(r.Context()).GID
-	vs, err := h.svc.List(r.Context(), gid, projects.ListFilter{Status: r.URL.Query().Get("status")})
+	f, withSteps, err := listQuery(r)
+	if err != nil {
+		return err
+	}
+	vs, err := h.svc.List(r.Context(), gid, f)
 	if err != nil {
 		return mapErr(err)
 	}
-	return writeProjects(w, vs)
+	return writeProjectList(w, vs, withSteps)
+}
+
+// listQuery parses GET /projects: repeatable status (or comma-separated), q, entity_id,
+// sort and include_steps (default true).
+func listQuery(r *http.Request) (projects.ListFilter, bool, error) {
+	v := r.URL.Query()
+	f := projects.ListFilter{Q: v.Get("q"), Sort: v.Get("sort")}
+	for _, s := range v["status"] {
+		for _, part := range strings.Split(s, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				f.Statuses = append(f.Statuses, part)
+			}
+		}
+	}
+	if s := v.Get("entity_id"); s != "" {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			return f, false, validate.NewRequestError(errors.New("entity_id must be a UUID"), http.StatusBadRequest)
+		}
+		f.EntityID = &id
+	}
+	withSteps := true
+	switch v.Get("include_steps") {
+	case "", "true", "1":
+	case "false", "0":
+		withSteps = false
+	default:
+		return f, false, validate.NewRequestError(errors.New("include_steps must be true or false"), http.StatusBadRequest)
+	}
+	return f, withSteps, nil
 }
 
 func writeProjects(w http.ResponseWriter, vs []projects.View) error {
+	return writeProjectList(w, vs, true)
+}
+
+// writeProjectList writes projects; without steps, "steps" is [] but progress and the cost
+// totals still count every step.
+func writeProjectList(w http.ResponseWriter, vs []projects.View, withSteps bool) error {
 	out := make([]ProjectDTO, len(vs))
 	for i, v := range vs {
 		out[i] = projectDTO(v)
+		if !withSteps {
+			out[i].Steps = []StepDTO{}
+		}
 	}
 	return server.JSON(w, http.StatusOK, out)
 }
