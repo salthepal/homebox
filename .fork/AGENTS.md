@@ -11,7 +11,7 @@ loads `.claude/CLAUDE.md`, which points here. This file is the tool-neutral vers
 | How do I call its API? | `.fork/API.md` |
 | What rules must I follow? | `.fork/PLAN.md` §2 (R1–R11, binding) |
 | Is the fork behind upstream? | `.fork/upstream-status.sh` (`--json`, `--short`) |
-| How do I run the checks? | `.fork/check.sh [be\|be-pg\|fe\|seam\|manifest\|all]` (CI runs the same script) |
+| How do I run the checks? | `.fork/check.sh [be\|be-pg\|lint\|fe\|seam\|manifest\|all]` (CI runs the same script; `lint` is upstream's golangci-lint, which upstream's `backend / Go` job also runs over our tests) |
 | What was done, what's next? | `.fork/TASKS.md` |
 | How do I do X? | Step-by-step playbooks in `.claude/skills/*/SKILL.md` (plain Markdown, usable by any agent): `fork-sync-upstream`, `fork-new-feature`, `fork-add-migration`, `fork-deploy` |
 

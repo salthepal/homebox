@@ -103,8 +103,8 @@ three seams in `SEAMS.txt`: an import plus one call or spread each), no new depe
 locales, and everything must work on Postgres **and** SQLite. `.fork/seam-guard.sh` enforces this and runs in CI.
 
 ```bash
-.fork/check.sh all        # seam guard, manifest, backend on SQLite + Postgres, frontend lint/typecheck/tests
-.fork/check.sh be fe      # or any subset: be | be-pg | fe | seam | manifest
+.fork/check.sh all        # seam guard, manifest, backend on SQLite + Postgres, golangci-lint, frontend lint/typecheck/tests
+.fork/check.sh be fe      # or any subset: be | be-pg | lint | fe | seam | manifest
 .fork/upstream-status.sh  # how far behind upstream, and what incoming changes touch
 ```
 
