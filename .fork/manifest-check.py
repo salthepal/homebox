@@ -93,9 +93,15 @@ def extract_frontend():
                 rel = os.path.relpath(os.path.join(dirpath, f), f"{LAYER}/pages")[:-4]
                 rel = re.sub(r"(^|/)index$", "", rel).replace("/index/", "/")
                 pages.append("/" + rel)
-    nav = re.findall(r'\bto:\s*"([^"]+)"', read(f"{LAYER}/nav.ts"))
+    # Nav targets: the children of the "Upkeep" group (child(id, key, "/x/...")), in order.
+    nav = re.findall(r'\bchild\(\s*\d+\s*,\s*"[^"]+"\s*,\s*"([^"]+)"\s*\)', read(f"{LAYER}/nav.ts"))
     tabs = re.findall(r'\bid:\s*"([^"]+)"', read(f"{LAYER}/item-tabs.ts"))
-    return {"pages": sorted(pages), "nav": nav, "item_tabs": tabs}
+    # Build-time overrides (PLAN §4): upstream component or route -> our file, from nuxt.config.ts.
+    cfg = read(f"{LAYER}/nuxt.config.ts")
+    overrides = {}
+    for k, v in re.findall(r'"((?:components/[^"]+\.vue)|(?:/[^"]*))":\s*here\("\./([^"]+)"\)', cfg):
+        overrides[k if k.startswith("components/") else f"route {k}"] = f"layers/custom/{v}"
+    return {"pages": sorted(pages), "nav": nav, "item_tabs": tabs, "overrides": overrides}
 
 
 def build(old):

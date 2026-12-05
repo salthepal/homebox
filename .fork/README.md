@@ -11,11 +11,13 @@ files edited).
 
 ## Features
 
-**House page and Gibson themes** (`/x/house`). A drawing of the house front; the house item's custom fields as facts (the
-first item named "Whole House" by default; the pencil changes it); countdowns to open projects with a target date;
-recurring maintenance due in the next 90 days; floors (top-level locations, their rooms and item counts). The *House
-style* card switches the whole app to **Gibson** or **Gibson Night**; *Off* restores the previous theme. Per browser,
-like every theme.
+**Home page and Gibson themes** (`/home`, which replaces upstream's dashboard; `/x/house` redirects there). A drawing
+of the house front; the house item's custom fields as facts (the first item named "Whole House" by default; the pencil
+changes it); upstream's quick statistics; countdowns to active (planning or in-progress) projects with a target date;
+recurring maintenance due in the next 90 days; floors (top-level locations, their rooms and item counts); upstream's
+recently added items and tags. The *Day / Night / Off* switch next to the house name sets the whole app to **Gibson**
+or **Gibson Night**; *Off* restores the previous theme. Per browser, like every theme. The house silhouette replaces
+upstream's box logo in the sidebar, header and login pages. The fork's pages sit in one *Upkeep* group in the sidebar.
 
 **Projects** (`/x/projects`, and a *Projects* tab on items). An ordered checklist of steps (`todo`, `doing`, `blocked`,
 `done`, `skipped`) with budget, estimated and actual costs, and linked items. A step is done only through *Complete*;

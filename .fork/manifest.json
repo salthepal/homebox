@@ -338,14 +338,18 @@
       "/x/recurring"
     ],
     "nav": [
-      "/x/house",
       "/x/projects",
-      "/x/calendar",
-      "/x/recurring"
+      "/x/recurring",
+      "/x/calendar"
     ],
     "item_tabs": [
       "x-projects",
       "x-recurring"
-    ]
+    ],
+    "overrides": {
+      "components/App/Logo.vue": "layers/custom/components/overrides/AppLogo.vue",
+      "components/App/HeaderText.vue": "layers/custom/components/overrides/AppHeaderText.vue",
+      "route /home": "layers/custom/components/overrides/HomePage.vue"
+    }
   }
 }

@@ -10,12 +10,12 @@ Upstream's own README is [`README.md`](../README.md); its docs are at [homebox.s
 
 | Feature | Where | In short |
 |---|---|---|
-| **House page** | *House* in the nav | A drawing of the house front, its facts, project countdowns, what's due this season, floors and rooms. |
-| **Gibson themes** | House page → *House style* | Brick, slate and limestone (light) or soot and gaslight (night), drawn from the house itself. |
-| **Projects** | *Projects*, and a tab on each item | Upgrades as ordered checklists with status, budget and costs. A finished step can log a maintenance entry. |
-| **Recurring maintenance** | *Recurring*, and a tab on each item | "Every 3 months": always one upcoming entry; completing it schedules the next. |
-| **Google Calendar sync** | *Calendar* | Maintenance and project steps mirrored to one shared calendar, without touching anyone else's events. |
-| **Private ICS feed** | *Calendar* | A revocable, read-only `.ics` link for any calendar app. |
+| **House dashboard** | *Home* | A drawing of the house front, its facts, upstream's stats, active project countdowns, what's due this season, floors and rooms. |
+| **Gibson themes** | Home → *Day / Night / Off* | Brick, slate and limestone (light) or soot and gaslight (night), drawn from the house itself. |
+| **Projects** | *Upkeep → Projects*, and a tab on each item | Upgrades as ordered checklists with status, budget and costs. A finished step can log a maintenance entry. |
+| **Recurring maintenance** | *Upkeep → Recurring*, and a tab on each item | "Every 3 months": always one upcoming entry; completing it schedules the next. |
+| **Google Calendar sync** | *Upkeep → Calendar sync* | Maintenance and project steps mirrored to one shared calendar, without touching anyone else's events. |
+| **Private ICS feed** | *Upkeep → Calendar sync* | A revocable, read-only `.ics` link for any calendar app. |
 
 All of it is optional: with no extra settings, everything but Google Calendar works.
 

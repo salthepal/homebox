@@ -86,6 +86,19 @@ frontend/layers/custom/                # Nuxt layer (Nuxt 4.x auto-registers ~~/
 
 Imports count as part of the seam. If upstream rewrites one of these areas, re-apply the single spread line. `git rerere` remembers the resolution.
 
+**Build-time overrides (no upstream edit).** `frontend/layers/custom/nuxt.config.ts` swaps what a few upstream
+imports and routes resolve to, leaving the upstream files untouched (so they never conflict on rebase):
+
+| Upstream | Replaced by | How |
+|---|---|---|
+| `frontend/components/App/Logo.vue` (box logo) | `layers/custom/components/overrides/AppLogo.vue` (house mark) | Vite `resolveId` plugin, only for imports that resolve to upstream's file |
+| `frontend/components/App/HeaderText.vue` (wordmark) | `layers/custom/components/overrides/AppHeaderText.vue` | same |
+| route `/home` (`frontend/pages/home/index.vue`) | `layers/custom/components/overrides/HomePage.vue` | `pages:extend` hook sets the route's `file` |
+
+On rebase, check these upstream paths still exist (if one moves, the override silently stops applying and upstream's
+version shows again). `HomePage.vue` imports upstream's `pages/home/statistics.ts` and `table.ts`, so changes there
+surface at typecheck.
+
 ## 5. Facts about upstream that the implementation relies on (verified 2026-11-27)
 
 - **Migrations:** `backend/app/api/setup.go` `runMigrations` calls global `goose.Up` with the default table `goose_db_version`. Our runner must use a goose **Provider** with a custom store (`database.NewStore(<dialect>, "x_goose_db_version")`, `goose.WithStore`). Don't call the global `goose.SetTableName`, because it would affect upstream's runs.

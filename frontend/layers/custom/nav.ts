@@ -1,11 +1,12 @@
 // Nav entries injected into frontend/layouts/default.vue through a single spread (a seam).
 // The shape mirrors that file's nav array; ids >= 100 avoid clashing with upstream's.
+// The fork's pages sit in one "Upkeep" group right after upstream's Maintenance (TASKS H6), using
+// the same collapsible shape upstream uses for Profile and Collection. The house page is Home now.
 import type { Component, ComputedRef } from "vue";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
-import MdiClipboardListOutline from "~icons/mdi/clipboard-list-outline";
-import MdiHomeCityOutline from "~icons/mdi/home-city-outline";
-import MdiCalendarSync from "~icons/mdi/calendar-sync";
-import MdiWrenchClock from "~icons/mdi/wrench-clock";
+import MdiHomeClockOutline from "~icons/mdi/home-clock-outline";
+
+type NavChild = { active: ComputedRef<boolean>; id: number; name: ComputedRef<string>; to: string };
 
 export type CustomNavItem = {
   icon: Component;
@@ -13,37 +14,29 @@ export type CustomNavItem = {
   id: number;
   name: ComputedRef<string>;
   to: string;
+  collapsible?: NavChild[];
 };
 
 export function customNavItems(t: (key: string) => string, route: RouteLocationNormalizedLoaded): CustomNavItem[] {
+  const child = (id: number, key: string, to: string): NavChild => ({
+    id,
+    active: computed(() => route.path.startsWith(to)),
+    name: computed(() => t(key)),
+    to,
+  });
+
   return [
     {
-      icon: MdiHomeCityOutline,
-      id: 103,
-      active: computed(() => route.path.startsWith("/x/house")),
-      name: computed(() => t("x.menu.house")),
-      to: "/x/house",
-    },
-    {
-      icon: MdiClipboardListOutline,
+      icon: MdiHomeClockOutline,
       id: 100,
-      active: computed(() => route.path.startsWith("/x/projects")),
-      name: computed(() => t("x.menu.projects")),
+      active: computed(() => ["/x/projects", "/x/recurring", "/x/calendar"].some(p => route.path.startsWith(p))),
+      name: computed(() => t("x.menu.upkeep")),
       to: "/x/projects",
-    },
-    {
-      icon: MdiCalendarSync,
-      id: 101,
-      active: computed(() => route.path.startsWith("/x/calendar")),
-      name: computed(() => t("x.menu.calendar")),
-      to: "/x/calendar",
-    },
-    {
-      icon: MdiWrenchClock,
-      id: 102,
-      active: computed(() => route.path.startsWith("/x/recurring")),
-      name: computed(() => t("x.menu.recurring")),
-      to: "/x/recurring",
+      collapsible: [
+        child(101, "x.menu.projects", "/x/projects"),
+        child(102, "x.menu.recurring", "/x/recurring"),
+        child(103, "x.menu.calendar", "/x/calendar"),
+      ],
     },
   ];
 }

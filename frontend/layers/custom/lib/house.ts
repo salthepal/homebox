@@ -52,10 +52,14 @@ export function daysUntil(date: string, today: string): number {
 // ---- Countdown (H5) --------------------------------------------------------------------------
 export type Countdown = { project: XProject; date: string; days: number; percent: number };
 
-/** Open projects with a target date, nearest first (overdue ones lead). */
+/** Statuses that count as "coming up": work that is planned or under way. Ideas, on-hold, done and
+ *  cancelled projects are left out even when they carry a target date. */
+export const ACTIVE_STATUSES: ReadonlySet<XProject["status"]> = new Set(["planning", "in_progress"]);
+
+/** Active projects with a target date, nearest first (overdue ones lead). */
 export function countdowns(projects: XProject[], today: string, limit = 4): Countdown[] {
   return projects
-    .filter(p => p.status !== "done" && p.status !== "cancelled" && !!toDateInput(p.target_date))
+    .filter(p => ACTIVE_STATUSES.has(p.status) && !!toDateInput(p.target_date))
     .map(p => {
       const date = toDateInput(p.target_date);
       const { done, total } = p.progress;

@@ -405,6 +405,22 @@ Frontend only (upstream items/locations API + existing custom API, no new route 
 - Known: upstream's date picker and invite dialog pick dark mode from upstream's `darkThemes` list, so under Gibson Night
   they render light. Fixing that needs a seam in `lib/data/themes.ts`; not done.
 
+### [x] H6 · One Home, house logo, tidier nav
+Feedback on H5: a Home *and* a House page was confusing, the style picker took a whole section, "Coming up" listed
+on-hold projects, the header still showed upstream's box, and the sidebar had four loose fork entries.
+- Home: upstream's `/home` route renders `components/overrides/HomePage.vue` (PLAN §4, build-time overrides): the house profile,
+  upstream's quick statistics, active countdowns, season + floors, upstream's recently added and tags. `/x/house`
+  redirects to `/home`; the "House" nav entry is gone.
+- House style: a compact Day / Night / Off switch in the profile header (`HouseStyleSwitch.vue`); `HouseStyleCard.vue`
+  removed.
+- Countdown: only `planning` and `in_progress` projects (`ACTIVE_STATUSES` in `lib/house.ts`); idea, on hold, done and
+  cancelled are left out.
+- Logo: `HouseMark.vue`, a silhouette of the front on GibsonFacade's grid with lit windows, replaces upstream's box in
+  the sidebar, the header wordmark and the login pages (Vite override of `App/Logo.vue` and `App/HeaderText.vue`).
+- Nav: one collapsible "Upkeep" group after Maintenance (Projects, Recurring, Calendar sync), the same shape upstream
+  uses for Profile and Collection. Same seam, no new one.
+**Done when:** `.fork/check.sh fe seam manifest` passes and the merged Home renders in Playwright.
+
 ### [x] X11 · Fork README
 `.github/README.md` is the repo's landing page (GitHub shows it before the root `README.md`, which stays upstream's, so
 no upstream edit and no rebase conflict); it is added to the seam guard's owned paths and PLAN §3. `.fork/README.md` is
