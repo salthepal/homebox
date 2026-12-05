@@ -60,24 +60,14 @@ jobs:
           go-version: "1.27"
           cache-dependency-path: backend/go.mod
 
-      - name: Build
-        working-directory: backend
-        run: go build ./...
+      # Same commands as a local run: .fork/check.sh is the single source of truth.
+      - name: Manifest and API spec match the code
+        run: .fork/manifest-check.py
 
       - name: Custom tests (SQLite)
-        working-directory: backend
-        run: |
-          if [ ! -d internal/custom ]; then echo "no custom backend code yet"; exit 0; fi
-          go vet ./internal/custom/...
-          go test -count=1 ./internal/custom/...
-          go test -count=1 -run '^TestCustom' ./app/api/
+        run: .fork/check.sh be
 
       - name: Custom tests (Postgres)
-        working-directory: backend
         env:
-          TEST_X_DB: postgres
           TEST_X_PG_DSN: postgres://homebox:homebox@localhost:5432/homebox_x_test?sslmode=disable
-        run: |
-          if [ ! -d internal/custom ]; then echo "no custom backend code yet"; exit 0; fi
-          go test -count=1 -p 1 ./internal/custom/...
-          go test -count=1 -p 1 -run '^TestCustom' ./app/api/
+        run: .fork/check.sh be-pg

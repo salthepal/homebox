@@ -42,6 +42,8 @@ The checklist below documents what the script sets.
   `Docker publish` (+ hardened, rootless), `binaries-publish`, `clear-stale-docker-images`, `issue-gatekeeper`,
   `update-currencies`, `copilot-setup-steps`, `upgrade-test`, `Pull Request CI`, `e2e-partial`.
   (`partial-backend.yaml` and `partial-frontend.yaml` are `workflow_call`-only. Leave them enabled, because `x-ci` reuses them.)
+  **Status 2026-12-04: not done yet; all of these were still enabled.** The weekly `x-fork-health` workflow opens a
+  `fork-health` issue listing any enabled upstream workflow (upstream adds new ones over time), so re-check after each rebase.
 - [ ] Secret **`SYNC_TOKEN`** (Settings → Secrets and variables → Actions):
   a fine-grained PAT, resource owner `salthepal`, repo `salthepal/homebox` only. Permissions: **Contents: RW, Workflows: RW, Issues: RW, Metadata: R**. Expiry 1 year, with a calendar reminder to rotate it.
   *Why a PAT:* `GITHUB_TOKEN` can't push commits that change `.github/workflows/*`. Upstream changes workflows often, so syncing `main` and rebasing `custom` both need the Workflows permission.

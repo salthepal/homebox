@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
 # Local rebase of custom onto upstream main (see .fork/PLAN.md §1, TASKS.md "Rebase procedure").
 #   1. fetch upstream + origin
-#   2. fast-forward local main to upstream/main (and push it to origin unless --no-push-main)
+#   2. fast-forward local main to upstream/main (pushed to origin only with --push-main; the
+#      x-sync-main workflow normally keeps origin/main in sync, and agents never push main)
 #   3. rebase custom onto main (rerere on)
 #   4. run checks
 #   5. print the force-push command (never pushes custom itself)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-PUSH_MAIN=1
-[ "${1:-}" = "--no-push-main" ] && PUSH_MAIN=0
+PUSH_MAIN=0
+for a in "$@"; do
+  case "$a" in
+    --push-main) PUSH_MAIN=1 ;;
+    --no-push-main) PUSH_MAIN=0 ;;  # kept for old instructions; the default now
+    *) echo "usage: .fork/rebase.sh [--push-main]"; exit 2 ;;
+  esac
+done
 
 git remote get-url upstream >/dev/null 2>&1 || git remote add upstream https://github.com/sysadminsmedia/homebox.git
 git config rerere.enabled true
@@ -42,14 +49,12 @@ if ! git rebase main; then
   echo "Rebase stopped on a conflict. Expected only in .fork/SEAMS.txt files:"
   git diff --name-only --diff-filter=U
   echo "Resolve, 'git add' the files, then 'git rebase --continue' and re-run the checks:"
-  echo "  .fork/seam-guard.sh main && (cd backend && go build ./... && go test ./internal/custom/...)"
+  echo "  .fork/check.sh all"
   exit 1
 fi
 
 echo "==> checks"
-.fork/seam-guard.sh main
-(cd backend && go build ./... && { [ ! -d internal/custom ] || { go vet ./internal/custom/... && go test -count=1 ./internal/custom/...; }; })
-(cd frontend && pnpm install --frozen-lockfile >/dev/null && pnpm run typecheck)
+SEAM_BASE=main .fork/check.sh all
 
 echo
 echo "All checks passed. custom: $(git rev-parse --short "$old") -> $(git rev-parse --short HEAD)"

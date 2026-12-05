@@ -1,21 +1,25 @@
-# Task list — execute in order
+# Task list and history
 
-> **Status (2026-11-28): all tasks F1–F3, P1–P4 and G1–G4 are done and merged into `custom`.** What is left is owner-side:
-> deploy and verify against real Google (Google Cloud setup and env vars in `REPO-SETUP.md` §7, Cloudflare bypass for
-> `/api/v1/x/calendar/*`), back up Postgres first. See `README.md` for the overview and `PLAN.md` §9 for what was built.
+> **Status (2026-12-04):** F1–F3, P1–P5, G1–G4 and X1 are done and merged into `custom`. The **X2–X10** round (audit
+> follow-ups, below under "Phase X") is in progress, one PR each. Owner-side items are listed in the X2 audit notes.
+> See `README.md` for the overview and `PLAN.md` §9 for what was built.
 
 **How to work a task (agents):**
-1. Read `.fork/PLAN.md` (rules R1–R11 are binding) and the task below. Do **one** task per session/PR.
-2. Branch from latest `custom`: `x/<task-id>-<slug>` (e.g. `x/f1-ci-guardrails`). **`custom` requires a PR (ruleset), so a direct push to it is rejected.** If your harness assigns `custom` as the working branch, still push to an `x/…` branch and open the PR from there.
-3. Implement → run the task's checks locally → open a **draft PR into `custom`** titled `x(<area>): <summary> [<task-id>]`.
-4. Tick the task's box in this file in the same PR. Add anything surprising to "Notes for later tasks" at the bottom.
-5. Never push to `main`. Never edit upstream files except the seams listed in `.fork/SEAMS.txt`. If you think a new seam is needed, stop and ask. Don't add one silently.
+1. Read `.fork/AGENTS.md`, then `.fork/PLAN.md` (rules R1–R11 are binding) and the task below. Do **one** task per PR.
+   For new work, first add a task to the end of this file (next free id), with a spec and a "Done when".
+2. Branch from latest `custom`: `x/<task-id>-<slug>` (e.g. `x/x3-backend-fixes`). **`custom` requires a PR (ruleset), so a
+   direct push to it is rejected.** If your harness assigns a branch, use it and open the PR from there.
+3. Implement → `.fork/check.sh all` → open a **draft PR into `custom`** titled `x(<area>): <summary> [<task-id>]`.
+4. Tick the task's box in this file in the same PR, with a short **Status** note. Add anything surprising to "Notes for later tasks".
+5. Never push to `main`. Never edit upstream files except the seams listed in `.fork/SEAMS.txt`. If you think a new seam is
+   needed, stop and ask. Don't add one silently.
 
-Local checks used below:
-- **BE:** `cd backend && go build ./... && go vet ./internal/custom/... ./app/api/ && go test ./internal/custom/... ./app/api/ -run '^TestCustom'`
-- **BE-PG:** same tests with `TEST_X_DB=postgres` against `docker run --rm -e POSTGRES_PASSWORD=pg -p 5432:5432 postgres:17` (connection string from `TEST_X_PG_DSN`, default `postgres://postgres:pg@localhost:5432/postgres?sslmode=disable`)
-- **FE:** `cd frontend && pnpm install --frozen-lockfile && pnpm run lint && pnpm run typecheck` (see `frontend/package.json` for exact script names)
-- **SEAM:** `.fork/seam-guard.sh` exits 0
+Checks (all in `.fork/check.sh`, which CI also runs; the per-task notes below still use these names):
+- **BE:** `.fork/check.sh be` (build, vet, **all** `internal/custom` tests, plus `TestCustom*` in `app/api`)
+- **BE-PG:** `.fork/check.sh be-pg` (same on Postgres; `$TEST_X_PG_DSN` or an auto-started local Postgres)
+- **FE:** `.fork/check.sh fe` (install, `lint:ci`, typecheck, layer unit tests)
+- **LINT:** `.fork/check.sh lint` (upstream's golangci-lint config over the whole backend, as upstream's `backend / Go` job does)
+- **SEAM:** `.fork/check.sh seam`. **MANIFEST:** `.fork/check.sh manifest`
 
 ---
 
@@ -168,11 +172,12 @@ Per-group revocable token (stored hashed), `GET /api/v1/x/calendar/{token}.ics`,
 ---
 
 ## Rebase procedure (when x-rebase fails or opens a `rebase-break` issue)
-1. `.fork/rebase.sh` locally (rerere on).
+Full playbook: `.claude/skills/fork-sync-upstream/SKILL.md`. Drift report: `.fork/upstream-status.sh`.
+1. `.fork/rebase.sh` locally (rerere on; pushes `main` only with `--push-main`).
 2. Conflicts should only be in SEAMS.txt files. Re-apply the one-line spread/call into upstream's new version of the code.
 3. A compile error in `internal/custom/upstream/*` means upstream changed an API. Fix it in the adapter only.
 4. A custom test that fails after an upstream table change means R4 was violated somewhere, or an adapter query is stale. Fix it on our side.
-5. Run BE, BE-PG, FE and SEAM, then `git push --force-with-lease origin custom`. Close the `rebase-break` issue.
+5. `.fork/check.sh all`, then push with the exact `git push --force-with-lease=custom:<old-sha> origin custom` line `rebase.sh` prints (owner), or open a PR from an `x/rebase-*` branch. Close the `rebase-break` issue.
 
 ## Notes for later tasks
 - **Test naming:** tests in `backend/app/api` must be named `TestCustom*` (CI runs `-run '^TestCustom'` there). Everything under `internal/custom/...` runs in full.
@@ -185,7 +190,7 @@ Per-group revocable token (stored hashed), `GET /api/v1/x/calendar/{token}.ics`,
 - **Layer imports:** inside the layer, `~`/`@` resolve to the upstream app (`@/components/...`). Import layer files relatively, or from upstream seams via `~~/layers/custom/...`. No component auto-import.
 - **Frontend API:** add methods to `CustomApi` in `layers/custom/lib/api/client.ts` and use `useCustomApi()`. It shares upstream's auth, X-Tenant and 401 handling.
 - **Browser check:** `pnpm dev --port 3000` in `frontend/` proxies `/api` to `localhost:7745`. Run the backend binary on 7745. The first page load takes ~1–3 min while Vite pre-bundles.
-- **Local Postgres in a cloud session:** `/usr/lib/postgresql/16/bin/initdb` + `pg_ctl` as the `postgres` user, data dir under `/var/tmp`. `TEST_X_PG_DSN=postgres://postgres@localhost:5432/postgres?sslmode=disable`.
+- **Local Postgres in a cloud session:** `.fork/check.sh be-pg` starts one automatically (`initdb` + `pg_ctl` as the `postgres` user, data dir `/var/tmp/x-pg`, DSN `postgres://postgres@localhost:5432/postgres?sslmode=disable`).
 - **Custom dialogs:** upstream's `Dialog` is bound to a fixed `DialogID` enum in `dialog-provider`, so layer dialogs use reka-ui's `DialogRoot` with `v-model:open` and the `ui/dialog` content parts instead.
 - **Custom JSON is snake_case:** `CustomApi` types mirror the Go handlers (`target_date`, `entity_ids`, ...), not upstream's camelCase.
 
@@ -198,3 +203,86 @@ Bumped `go-jose/v4` to 4.1.6 (`backend/go.mod`, `go.sum`); `nuxt` 4.6.4, `vitest
 **Notes:** `vue` is pinned to 3.5.46 (and `@vue/runtime-core` ^3.5.46) because the newer nuxt pulls 3.5.46, and two Vue copies in the lockfile broke typechecking. `typescript` / `vue-tsc` are unchanged (newer `vue-tsc` adds errors in upstream files).
 **Notes (cont.):** `eslint-plugin-import-x` is overridden to ^4.18.1 so it can use `minimatch` 11; `readdir-glob` is overridden to `minimatch` ^11. Frontend `pnpm audit` is clean.
 **Follow-up (2026-12-04):** new alerts (`tar` 8.x, `cross-spawn`, `ws`, `terser`) fixed with further overrides; the `glob` alert #130 is stale (lock already has 14.0.6).
+
+### [x] X2 · Audit (2026-12-04) + AI-friendly tooling + doc refresh
+**Audit findings** that drive X2–X10:
+- **Upstream:** the mirror is current (v0.27.1, `4d19c9e`), and `custom` is 0 behind.
+- **Workflows:** `x-sync-main` and `x-rebase` had never run, and upstream workflows (`docker-publish*`, `clear-stale-docker-images`,
+  `update-currencies`, `issue-gatekeeper`, …) were still enabled on the fork.
+- **Backend bugs:** gcal settings/disconnect race a running sync; the maintenance date from step completion uses the server's
+  `now()`; reopening a done step keeps `maintenance_entry_id`; projects of deleted groups are never swept; there is a step-position race.
+- **Frontend:** unhandled fetch rejections leave buttons stuck; there are duplicated upstream helpers (dates, money, confirm, item
+  picker) and a11y gaps.
+- **Tooling:** the documented BE check ran 0 of the `internal/custom` tests; `rebase.sh` pushed `main`; renames bypassed
+  seam-guard; no single check command, setup hook, route spec or manifest; upstream `task` targets that regenerate code were not
+  flagged.
+
+**Scope:**
+- `.fork/check.sh` (single source of checks; x-ci and x-rebase use it).
+- `.fork/upstream-status.sh` (drift report).
+- `.fork/manifest.json` + `.fork/manifest-check.py` (machine-readable surfaces, checked in CI).
+- `.fork/API.md` (route spec).
+- `.fork/AGENTS.md` (tool-neutral guide).
+- `.claude/` `settings.json` (SessionStart hook, allow/deny lists) and skills `fork-sync-upstream`, `fork-new-feature`,
+  `fork-add-migration`, `fork-deploy`.
+- `layers/custom/vitest.config.ts`.
+- seam-guard `--no-renames` and single-line `require` detection.
+- `rebase.sh` `--push-main` opt-in.
+- `x-rebase` without a persisted token.
+- New `x-fork-health.yml` (weekly issue when upstream workflows are enabled or the sync is stale).
+- Doc refresh.
+
+**Owner actions** (repo settings, not agent work):
+- Disable the upstream workflows that `x-fork-health` lists.
+- Set `SYNC_TOKEN`.
+- Dispatch `x-sync-main` and `x-rebase` once.
+
+**Done when:** `.fork/check.sh all` passes locally and in x-ci, and a throwaway rename of an upstream file into
+`internal/custom/` fails seam-guard.
+
+**Status (2026-12-04):** done. Local runs passed: `check.sh seam manifest be be-pg fe` (Postgres 16 auto-started; 16 layer
+unit tests). A throwaway `git mv` of an upstream repo file into `internal/custom/` now fails seam-guard ("NOT ALLOWED"),
+where it passed before. `upstream-status.sh` reports 0 behind (v0.27.1). x-ci now runs the manifest check and calls
+`check.sh be` / `be-pg`. x-rebase runs `check.sh manifest be be-pg fe` (it adds lint and Postgres app tests that it skipped
+before).
+
+### [ ] X3 · Backend correctness fixes
+- gcal: settings, disconnect and reconnect run under the reconciler's per-group lock; `DeleteConnection` runs in one tx.
+- Step completion takes an optional `date` (the client's local day).
+- Leaving `done` clears `maintenance_entry_id`.
+- `AddStep` position is race-free (migration `00005`, unique `(project_id, position)`).
+- The link delete runs inside the `DeleteProject` tx.
+- Step `url` must be http(s); `description`/`notes` are capped at 64 KiB.
+- `x-projects-sweep` removes projects of deleted groups.
+
+**Done when:** each fix has a test on SQLite and Postgres.
+
+### [ ] X4 · Backend harmonization
+- One strict decoder and error mapper for all features; ICS issue returns `ics.Status` + `url`; ping `group_id`.
+- gcal manage (connect/disconnect/settings) becomes owner-only like the ICS feed (behaviour change); "Sync now" stays any-member.
+- Structured log fields; shared test helpers.
+
+### [ ] X5 · Frontend fixes + harmonization
+- Every mutating call is wrapped (toast on network errors, flags reset); `useConfirm` for deletes.
+- Use upstream `BaseCard`/`BaseSectionHeader`, `fmtDate`/currency helpers, and the server-computed progress/costs.
+- The item tab creates with `entity_ids`; a11y fixes; locale cleanup; TS type fixes.
+
+### [ ] X6 · ICS feed: project steps
+- 📋 step events in the ICS feed, sharing the mapping with Google Calendar and honouring the group's include options.
+
+### [ ] X7 · Projects board search/sort
+- `GET /projects` takes `q`, repeatable `status`, `entity_id` and `sort`.
+- Board UI: search, status filter and sort, all reflected in the URL.
+
+### [ ] X8 · Recurring maintenance
+- `x_maintenance_schedules` (migration `00006`): every N days/weeks/months/years, anchored on completion or fixed.
+- Each active schedule keeps exactly one open upstream scheduled maintenance entry and creates the next one when it is completed.
+- Triggers: ent hook + hourly task + daily orphan sweep.
+- API `/recurring`, an item tab "Recurring", and a `/x/recurring` page.
+
+### [ ] X9 · Tailscale-only deploy alignment
+- Deploy docs for Tailscale Serve: the ICS feed needs Funnel for non-tailnet calendar apps.
+- The ICS rate limiter trusts `X-Forwarded-For` from a loopback peer (Tailscale Serve).
+
+### [ ] X10 · Close-out
+- manifest/API/PLAN §9 refresh for X3–X9, and the Hindsight memory of the new tooling.

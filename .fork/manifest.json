@@ -1,0 +1,288 @@
+{
+  "about": "Machine-readable list of everything the fork adds on top of upstream. Checked against the code by .fork/manifest-check.py (run --write after adding routes, tables, env vars, tasks, pages or seams, then fill in the descriptions). Prose spec: .fork/API.md. Rules: .fork/PLAN.md.",
+  "features": {
+    "projects": "Multi-step upgrade projects with steps, costs, linked items; completing a step can log upstream maintenance.",
+    "gcal": "One-way sync of maintenance (and project steps) to one shared Google calendar.",
+    "ics": "Private read-only ICS feed of the group's maintenance."
+  },
+  "routes": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/x/calendar/feed",
+      "auth": "owner",
+      "file": "backend/internal/custom/api/ics.go",
+      "summary": "Revoke ICS feed (owner)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/calendar/feed",
+      "auth": "user",
+      "file": "backend/internal/custom/api/ics.go",
+      "summary": "ICS feed status (no token)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/x/calendar/feed",
+      "auth": "owner",
+      "file": "backend/internal/custom/api/ics.go",
+      "summary": "Create or rotate ICS feed token (owner)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/calendar/{token}.ics",
+      "auth": "token",
+      "file": "backend/internal/custom/api/ics.go",
+      "summary": "ICS feed (token in path)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/entities/{entityId}/projects",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Projects linked to an item"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/gcal/calendars",
+      "auth": "user",
+      "file": "backend/internal/custom/api/gcal.go",
+      "summary": "Writable calendars for the picker"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/gcal/callback",
+      "auth": "state",
+      "file": "backend/internal/custom/api/gcal.go",
+      "summary": "OAuth redirect target (signed state)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/x/gcal/connect",
+      "auth": "user",
+      "file": "backend/internal/custom/api/gcal.go",
+      "summary": "Start OAuth, returns consent URL"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/x/gcal/disconnect",
+      "auth": "user",
+      "file": "backend/internal/custom/api/gcal.go",
+      "summary": "Disconnect, optionally removing Homebox events"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/x/gcal/settings",
+      "auth": "user",
+      "file": "backend/internal/custom/api/gcal.go",
+      "summary": "Partial update of calendar and options"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/gcal/status",
+      "auth": "user",
+      "file": "backend/internal/custom/api/gcal.go",
+      "summary": "Google Calendar config and connection status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/x/gcal/sync",
+      "auth": "user",
+      "file": "backend/internal/custom/api/gcal.go",
+      "summary": "Sync now"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/ping",
+      "auth": "user",
+      "file": "backend/internal/custom/api/api.go",
+      "summary": "Health check of routing, auth, tenant and custom DB"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/projects",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "List projects (optional ?status=)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/x/projects",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Create project (optional entity_ids)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/x/projects/{id}",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Delete project, steps and links"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/x/projects/{id}",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Get project with steps and linked items"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/x/projects/{id}",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Replace project fields (entity_ids optional)"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/x/projects/{id}/entities",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Replace linked items"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/x/projects/{id}/steps",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Add step"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/x/projects/{id}/steps/order",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Reorder steps"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/x/projects/{id}/steps/{stepId}",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Delete step"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/x/projects/{id}/steps/{stepId}",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Replace step fields (cannot set done)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/x/projects/{id}/steps/{stepId}/complete",
+      "auth": "user",
+      "file": "backend/internal/custom/api/projects.go",
+      "summary": "Complete step, optionally log maintenance on its item"
+    }
+  ],
+  "migrations": [
+    "00001_x_init.sql",
+    "00002_x_projects.sql",
+    "00003_x_gcal.sql",
+    "00004_x_ics.sql"
+  ],
+  "tables": [
+    {
+      "name": "x_meta",
+      "migration": "00001_x_init.sql"
+    },
+    {
+      "name": "x_projects",
+      "migration": "00002_x_projects.sql"
+    },
+    {
+      "name": "x_project_steps",
+      "migration": "00002_x_projects.sql"
+    },
+    {
+      "name": "x_project_entities",
+      "migration": "00002_x_projects.sql"
+    },
+    {
+      "name": "x_gcal_connections",
+      "migration": "00003_x_gcal.sql"
+    },
+    {
+      "name": "x_gcal_links",
+      "migration": "00003_x_gcal.sql"
+    },
+    {
+      "name": "x_ics_feeds",
+      "migration": "00004_x_ics.sql"
+    }
+  ],
+  "env": [
+    {
+      "name": "HBOX_X_GCAL_SYNC_INTERVAL",
+      "default": "15m",
+      "purpose": "Periodic Google Calendar sync, minimum 1m"
+    },
+    {
+      "name": "HBOX_X_GOOGLE_CLIENT_ID",
+      "default": "",
+      "purpose": "Google OAuth web client ID"
+    },
+    {
+      "name": "HBOX_X_GOOGLE_CLIENT_SECRET",
+      "default": "",
+      "purpose": "Google OAuth client secret"
+    },
+    {
+      "name": "HBOX_X_PUBLIC_BASE_URL",
+      "default": "",
+      "purpose": "External base URL for OAuth redirect and deep links"
+    },
+    {
+      "name": "HBOX_X_SECRET_KEY",
+      "default": "",
+      "purpose": "32-byte base64 key: encrypts refresh tokens, signs OAuth state"
+    }
+  ],
+  "tasks": [
+    {
+      "name": "x-gcal-queue",
+      "interval": "continuous",
+      "purpose": "Debounced per-group calendar sync queue (only when Google is configured)"
+    },
+    {
+      "name": "x-gcal-sweep",
+      "interval": "24h",
+      "purpose": "Delete Google credentials of deleted groups"
+    },
+    {
+      "name": "x-gcal-sync",
+      "interval": "HBOX_X_GCAL_SYNC_INTERVAL",
+      "purpose": "Full calendar reconcile of every connected group"
+    },
+    {
+      "name": "x-ics-sweep",
+      "interval": "24h",
+      "purpose": "Delete ICS tokens of deleted groups"
+    },
+    {
+      "name": "x-projects-sweep",
+      "interval": "24h",
+      "purpose": "Drop links and step references to deleted items or maintenance entries"
+    }
+  ],
+  "seams": [
+    "backend/app/api/main.go",
+    "frontend/layouts/default.vue",
+    "frontend/pages/item/[id]/index.vue"
+  ],
+  "frontend": {
+    "pages": [
+      "/item/[id]/projects",
+      "/x/calendar",
+      "/x/projects",
+      "/x/projects/[id]"
+    ],
+    "nav": [
+      "/x/projects",
+      "/x/calendar"
+    ],
+    "item_tabs": [
+      "x-projects"
+    ]
+  }
+}
