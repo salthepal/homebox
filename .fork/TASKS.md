@@ -20,6 +20,7 @@ Checks (all in `.fork/check.sh`, which CI also runs; the per-task notes below st
 - **BE:** `.fork/check.sh be` (build, vet, **all** `internal/custom` tests, plus `TestCustom*` in `app/api`)
 - **BE-PG:** `.fork/check.sh be-pg` (same on Postgres; `$TEST_X_PG_DSN` or an auto-started local Postgres)
 - **FE:** `.fork/check.sh fe` (install, `lint:ci`, typecheck, layer unit tests)
+- **LINT:** `.fork/check.sh lint` (upstream's golangci-lint config over the whole backend, as upstream's `backend / Go` job does)
 - **SEAM:** `.fork/check.sh seam`. **MANIFEST:** `.fork/check.sh manifest`
 
 ---

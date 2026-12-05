@@ -23,7 +23,11 @@ import (
 
 // X8: recurring maintenance schedules keep exactly one open upstream scheduled entry.
 
-const pathRecurring = "/recurring"
+const (
+	pathRecurring = "/recurring"
+	jIntervalN    = "interval_n"
+	jIntervalUnit = "interval_unit"
+)
 
 func newRecurringEnv(t *testing.T) *projectsEnv {
 	t.Helper()
@@ -76,11 +80,11 @@ func (e *projectsEnv) complete(gid uuid.UUID, m repo.MaintenanceEntryWithDetails
 
 func scheduleBody(item uuid.UUID, next string, extra map[string]any) map[string]any {
 	b := map[string]any{
-		jEntityID:       item,
-		"name":          "Replace filter",
-		"interval_n":    3,
-		"interval_unit": "month",
-		"next_date":     next,
+		jEntityID:     item,
+		"name":        "Replace filter",
+		jIntervalN:    3,
+		jIntervalUnit: "month",
+		"next_date":   next,
 	}
 	for k, v := range extra {
 		b[k] = v
@@ -148,7 +152,7 @@ func TestCustomRecurringLifecycle(t *testing.T) {
 
 	// Update replaces the open entry with the new values.
 	rec = e.do(http.MethodPut, fmt.Sprintf("/recurring/%s", s.ID), e.tokA,
-		scheduleBody(item, "2027-09-01", map[string]any{"name": "Swap filter", "interval_n": 1, "interval_unit": "year"}))
+		scheduleBody(item, "2027-09-01", map[string]any{"name": "Swap filter", jIntervalN: 1, jIntervalUnit: "year"}))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	s = decodeBody[xapi.RecurringDTO](t, rec)
 	assert.Equal(t, "every year", s.Summary)
@@ -204,7 +208,7 @@ func TestCustomRecurringFixedAnchorMonthEnd(t *testing.T) {
 	item := e.createItem(e.gidA, "Smoke alarm")
 
 	s := e.createSchedule(e.tokA, scheduleBody(item, "2027-01-31", map[string]any{
-		"interval_n": 1, "anchor": "fixed",
+		jIntervalN: 1, "anchor": "fixed",
 	}))
 	// Done late (Feb 2): a fixed series moves to the next date of the series after both the
 	// due date and the completion, clamped to February's end.
@@ -270,9 +274,9 @@ func TestCustomRecurringCrossGroupAndValidation(t *testing.T) {
 
 	for name, body := range map[string]any{
 		"no name":       scheduleBody(itemA, "2027-01-01", map[string]any{"name": " "}),
-		"zero interval": scheduleBody(itemA, "2027-01-01", map[string]any{"interval_n": 0}),
-		"huge interval": scheduleBody(itemA, "2027-01-01", map[string]any{"interval_n": 1000}),
-		"bad unit":      scheduleBody(itemA, "2027-01-01", map[string]any{"interval_unit": "fortnight"}),
+		"zero interval": scheduleBody(itemA, "2027-01-01", map[string]any{jIntervalN: 0}),
+		"huge interval": scheduleBody(itemA, "2027-01-01", map[string]any{jIntervalN: 1000}),
+		"bad unit":      scheduleBody(itemA, "2027-01-01", map[string]any{jIntervalUnit: "fortnight"}),
 		"bad anchor":    scheduleBody(itemA, "2027-01-01", map[string]any{"anchor": "lunar"}),
 		"no date":       scheduleBody(itemA, "", nil),
 		"bad date":      scheduleBody(itemA, "01/02/2027", nil),

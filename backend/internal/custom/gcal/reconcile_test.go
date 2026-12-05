@@ -80,7 +80,7 @@ func newRecEnv(t *testing.T, tweak func(*gcal.Options)) recEnv {
 
 	l := &fakeLister{}
 	rec := gcal.NewReconciler(svc, gcal.ReconcilerOptions{Debounce: 30 * time.Millisecond},
-		gcal.MaintenanceProvider{Source: l, BaseURL: "https://homebox.example.org"})
+		gcal.MaintenanceProvider{Source: l, BaseURL: testBaseURL})
 	return recEnv{env: e, lister: l, rec: rec, svc: svc}
 }
 
@@ -113,7 +113,7 @@ func TestXReconcileCreateInsertsEvent(t *testing.T) {
 	assert.Equal(t, "2027-03-15", ev.End.Date, "all-day end date is exclusive")
 	assert.Contains(t, ev.Description, "flush the tank")
 	assert.Contains(t, ev.Description, "Estimated cost: $40.00")
-	assert.Contains(t, ev.Description, "https://homebox.example.org/item/"+m.EntityID.String()+"/maintenance")
+	assert.Contains(t, ev.Description, testBaseURL+"/item/"+m.EntityID.String()+"/maintenance")
 	require.NotNil(t, ev.Reminders)
 	assert.False(t, ev.Reminders.UseDefault)
 	assert.Equal(t, []gcal.ReminderOverride{{Method: "popup", Minutes: 1440}}, ev.Reminders.Overrides)

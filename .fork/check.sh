@@ -2,11 +2,14 @@
 # The fork's checks in one place. CI (x-ci, x-rebase) and agents call this script, so local
 # and CI checks cannot drift apart.
 #
-# Usage: .fork/check.sh [be|be-pg|fe|seam|manifest|all]...   (default: all)
+# Usage: .fork/check.sh [be|be-pg|lint|fe|seam|manifest|all]...   (default: all)
 #
 #   be        go build, go vet, every test under internal/custom, and the TestCustom* tests in app/api (SQLite)
 #   be-pg     the same tests against Postgres (TEST_X_DB=postgres). Uses $TEST_X_PG_DSN, or starts a
 #             throwaway local Postgres under /var/tmp/x-pg if nothing listens on :5432 (needs initdb/pg_ctl).
+#   lint      golangci-lint with upstream's backend/.golangci.yml over the whole backend, exactly as
+#             upstream's "backend / Go" job does (it lints our test files too). Uses $GOLANGCI_LINT, or
+#             golangci-lint on PATH, or builds the latest one with the repo's Go into ~/.cache/x-golangci.
 #   fe        pnpm install --frozen-lockfile, lint:ci, typecheck, and the layer's unit tests
 #   seam      .fork/seam-guard.sh (rebase contract)
 #   manifest  .fork/manifest-check.py (manifest.json and API.md match the code)
@@ -70,6 +73,28 @@ check_fe() {
   ok+=(fe)
 }
 
+golangci() {
+  # A golangci-lint built with a Go older than go.mod's refuses to run; build a matching one then.
+  local bin="${GOLANGCI_LINT:-$(command -v golangci-lint || true)}"
+  if [ -z "$bin" ] || ! (cd backend && "$bin" config verify >/dev/null 2>&1); then
+    local gobin="$HOME/.cache/x-golangci"
+    bin="$gobin/golangci-lint"
+    if ! { [ -x "$bin" ] && (cd backend && "$bin" config verify >/dev/null 2>&1); }; then
+      echo "lint: building golangci-lint with $(cd backend && go env GOVERSION) into $gobin" >&2
+      (cd /tmp && GOTOOLCHAIN="$(cd "$ROOT/backend" && go env GOVERSION)" GOBIN="$gobin" \
+        go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest)
+    fi
+  fi
+  echo "$bin"
+}
+
+check_lint() {
+  say "backend: golangci-lint (upstream config)"
+  local bin; bin=$(golangci)
+  (cd backend && "$bin" run --timeout=6m ./...)
+  ok+=(lint)
+}
+
 check_seam() { say "seam guard"; "$ROOT/.fork/seam-guard.sh"; ok+=(seam); }
 check_manifest() { say "manifest"; "$ROOT/.fork/manifest-check.py"; ok+=(manifest); }
 
@@ -79,11 +104,12 @@ for t in "${targets[@]}"; do
     be) check_be ;;
     be-pg) check_be_pg ;;
     fe) check_fe ;;
+    lint) check_lint ;;
     seam) check_seam ;;
     manifest) check_manifest ;;
-    all) check_seam; check_manifest; check_be; check_be_pg; check_fe ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
-    *) echo "unknown target: $t (be|be-pg|fe|seam|manifest|all)"; exit 2 ;;
+    all) check_seam; check_manifest; check_be; check_lint; check_be_pg; check_fe ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    *) echo "unknown target: $t (be|be-pg|lint|fe|seam|manifest|all)"; exit 2 ;;
   esac
 done
 say "passed: ${ok[*]}"
