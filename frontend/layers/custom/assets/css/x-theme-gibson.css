@@ -1,0 +1,150 @@
+/*
+ * "Gibson" house themes (TASKS H1, H3), styled on the house: 1897 St. Louis red brick, a slate
+ * mansard and dormer, limestone bands, lime mortar, gaslight lanterns on the porch.
+ *
+ * useTheme() puts `theme-<name>` on <html>, so these apply with data-theme "gibson" / "gibson-night".
+ * Nuxt emits layer CSS before upstream's main.css, whose `:root` block would then win at equal
+ * specificity; `html.theme-*` outranks it. The bare class scopes a theme to an element (previews).
+ * Every variable upstream's :root defines must be set here (x-theme-gibson.test.ts checks it, and
+ * checks text/background contrast). Values are HSL triples, like upstream's.
+ *
+ * --x-* variables are ours: the facade drawing and the house page use them, with fallbacks for
+ * every other theme.
+ */
+
+html.theme-gibson,
+.theme-gibson {
+  /* limestone, mortar, cast iron */
+  --background: 40 33% 95%;
+  --background-accent: 36 20% 85%;
+  --foreground: 24 10% 15%;
+  /* red brick */
+  --primary: 10 52% 37%;
+  --primary-foreground: 36 60% 96%;
+  /* slate mansard */
+  --secondary: 220 20% 31%;
+  --secondary-foreground: 220 30% 94%;
+  /* pale gaslight */
+  --accent: 40 70% 88%;
+  --accent-foreground: 30 60% 20%;
+  --muted: 36 20% 89%;
+  --muted-foreground: 24 8% 36%;
+  --card: 40 40% 98%;
+  --card-foreground: 24 10% 15%;
+  --popover: 40 40% 98%;
+  --popover-foreground: 24 10% 15%;
+  --destructive: 0 70% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 35 15% 76%;
+  --border: 35 15% 80%;
+  --ring: 10 52% 37%;
+  /* soot-darkened brick */
+  --sidebar-background: 12 26% 18%;
+  --sidebar-foreground: 36 30% 90%;
+  --sidebar-primary: 40 72% 58%;
+  --sidebar-primary-foreground: 24 40% 12%;
+  --sidebar-accent: 12 22% 26%;
+  --sidebar-accent-foreground: 36 30% 95%;
+  --sidebar-border: 12 18% 26%;
+  --sidebar-ring: 40 72% 58%;
+
+  --radius: 0.25rem;
+
+  /* facade drawing */
+  --x-brick: 10 52% 40%;
+  --x-brick-dark: 10 45% 28%;
+  --x-slate: 220 20% 31%;
+  --x-trim: 40 40% 97%;
+  --x-stone: 38 22% 78%;
+  --x-wood: 22 45% 30%;
+  --x-glass: 205 25% 72%;
+  --x-glow: 40 85% 60%;
+  --x-iron: 24 10% 12%;
+  --x-sky: 205 45% 92%;
+}
+
+html.theme-gibson-night,
+.theme-gibson-night {
+  /* soot, gaslight, brick, slate */
+  --background: 15 14% 9%;
+  --background-accent: 15 12% 14%;
+  --foreground: 36 25% 88%;
+  --primary: 40 75% 58%;
+  --primary-foreground: 24 50% 10%;
+  --secondary: 10 45% 40%;
+  --secondary-foreground: 36 60% 96%;
+  --accent: 220 18% 22%;
+  --accent-foreground: 220 30% 90%;
+  --muted: 15 10% 16%;
+  --muted-foreground: 30 12% 66%;
+  --card: 15 13% 12%;
+  --card-foreground: 36 25% 88%;
+  --popover: 15 13% 12%;
+  --popover-foreground: 36 25% 88%;
+  --destructive: 0 65% 42%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 15 10% 26%;
+  --border: 15 10% 20%;
+  --ring: 40 75% 58%;
+  --sidebar-background: 15 16% 7%;
+  --sidebar-foreground: 36 25% 85%;
+  --sidebar-primary: 40 75% 58%;
+  --sidebar-primary-foreground: 24 50% 10%;
+  --sidebar-accent: 15 12% 15%;
+  --sidebar-accent-foreground: 36 25% 92%;
+  --sidebar-border: 15 10% 16%;
+  --sidebar-ring: 40 75% 58%;
+
+  --radius: 0.25rem;
+
+  --x-brick: 10 38% 30%;
+  --x-brick-dark: 10 35% 20%;
+  --x-slate: 220 18% 20%;
+  --x-trim: 36 20% 70%;
+  --x-stone: 30 10% 40%;
+  --x-wood: 22 40% 22%;
+  --x-glass: 40 85% 58%;
+  --x-glow: 40 90% 62%;
+  --x-iron: 15 10% 4%;
+  --x-sky: 225 30% 14%;
+}
+
+/* ---- Period details (H3): only under the Gibson themes ------------------------------------ */
+
+/* Running-bond brick texture on the sidebar: faint mortar lines, 32x16 tile. */
+:is(.theme-gibson, .theme-gibson-night) [data-sidebar="sidebar"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='16'%3E%3Cpath d='M0 .5h32M0 8.5h32M.5 0v8M16.5 8v8' stroke='%23fff' stroke-opacity='.05' fill='none'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* Serif headings, like the lettering on a cast-iron house plate. System fonts only (no package). */
+:is(.theme-gibson, .theme-gibson-night) :is(h1, h2, h3) {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  letter-spacing: 0.01em;
+}
+
+/* A gaslight ring on keyboard focus. */
+:is(.theme-gibson, .theme-gibson-night) :focus-visible {
+  outline-color: hsl(var(--x-glow));
+}
+
+/* The light theme's sidebar is dark, but outline buttons in it (the collection switcher) keep a
+   light background and would inherit the sidebar's light text. */
+html.theme-gibson [data-sidebar="sidebar"] .border-input.bg-background {
+  color: hsl(var(--foreground));
+}
+
+/* Previews of a non-Gibson theme: drop the inherited --x-* values so the drawing falls back to
+   that theme's own tokens. */
+.x-no-house-vars {
+  --x-brick: initial;
+  --x-brick-dark: initial;
+  --x-slate: initial;
+  --x-trim: initial;
+  --x-stone: initial;
+  --x-wood: initial;
+  --x-glass: initial;
+  --x-glow: initial;
+  --x-iron: initial;
+  --x-sky: initial;
+}
