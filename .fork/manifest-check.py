@@ -2,14 +2,14 @@
 """Checks that .fork/manifest.json (and the route list in .fork/API.md) match the code.
 
 The manifest is the machine-readable list of everything the fork adds: API routes, tables,
-migrations, HBOX_X_* variables, background tasks, seams and frontend routes. Agents read it
+migrations, HBOX_X_* variables, background tasks and frontend routes. Agents read it
 instead of grepping the tree.
 
   .fork/manifest-check.py           exit 1 and print the drift if code and manifest disagree
   .fork/manifest-check.py --write   rewrite the extracted parts of manifest.json, keeping the
                                     hand-written fields (summary, auth, purpose, default)
 
-Standard library only (no new dependencies, PLAN R6).
+Standard library only (no new dependencies, PLAN D5).
 """
 import json
 import os
@@ -81,10 +81,6 @@ def extract_tasks():
     return sorted(names)
 
 
-def extract_seams():
-    return [l.strip() for l in read(".fork/SEAMS.txt").splitlines() if l.strip() and not l.strip().startswith("#")]
-
-
 def extract_frontend():
     pages = []
     for dirpath, _, files in os.walk(f"{LAYER}/pages"):
@@ -93,7 +89,8 @@ def extract_frontend():
                 rel = os.path.relpath(os.path.join(dirpath, f), f"{LAYER}/pages")[:-4]
                 rel = re.sub(r"(^|/)index$", "", rel).replace("/index/", "/")
                 pages.append("/" + rel)
-    nav = re.findall(r'\bto:\s*"([^"]+)"', read(f"{LAYER}/nav.ts"))
+    # Nav targets: the children of the "Upkeep" group (child(id, key, "/x/...")), in order.
+    nav = re.findall(r'\bchild\(\s*\d+\s*,\s*"[^"]+"\s*,\s*"([^"]+)"\s*\)', read(f"{LAYER}/nav.ts"))
     tabs = re.findall(r'\bid:\s*"([^"]+)"', read(f"{LAYER}/item-tabs.ts"))
     return {"pages": sorted(pages), "nav": nav, "item_tabs": tabs}
 
@@ -115,7 +112,8 @@ def build(old):
               "purpose": old_tasks.get(n, {}).get("purpose", "TODO: describe")} for n in extract_tasks()]
     out = dict(old)
     out.update({"routes": routes, "migrations": pg, "tables": tables, "env": env, "tasks": tasks,
-                "seams": extract_seams(), "frontend": extract_frontend()})
+                "frontend": extract_frontend()})
+    out.pop("seams", None)
     return out, lite
 
 
@@ -130,13 +128,13 @@ def problems(want, have, lite):
             errs.append(f"{name}: in code, missing from manifest: {' '.join(k)}")
         for k in sorted(b - a):
             errs.append(f"{name}: in manifest, not in code: {' '.join(k)}")
-    for name in ("migrations", "seams"):
+    for name in ("migrations",):
         if want[name] != have.get(name):
             errs.append(f"{name}: manifest {have.get(name)} != code {want[name]}")
     if want["frontend"] != have.get("frontend"):
         errs.append(f"frontend: manifest {have.get('frontend')} != code {want['frontend']}")
     if want["migrations"] != lite:
-        errs.append(f"migrations: postgres {want['migrations']} != sqlite3 {lite} (R11: every migration in both dialects)")
+        errs.append(f"migrations: postgres {want['migrations']} != sqlite3 {lite} (D4: every migration in both dialects)")
     for r in want["routes"]:
         if r["auth"] == "public":
             errs.append(f"routes: {r['method']} {r['path']} has no auth middleware; set its auth in the manifest (token/state) on purpose")

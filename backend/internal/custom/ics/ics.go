@@ -1,5 +1,5 @@
 // Package ics renders the read-only calendar feed (.fork/PLAN.md G4): a hand-written
-// RFC 5545 writer (no new dependencies, R6) plus the per-group revocable feed token.
+// RFC 5545 writer (no new dependencies, D5) plus the per-group revocable feed token.
 package ics
 
 import (

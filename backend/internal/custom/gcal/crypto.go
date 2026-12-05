@@ -1,5 +1,5 @@
 // Package gcal implements Google Calendar sync for maintenance entries (.fork/PLAN.md §7):
-// OAuth connect, a hand-written Calendar REST client (R6), the connection/link store, and
+// OAuth connect, a hand-written Calendar REST client (D5), the connection/link store, and
 // (in later tasks) the reconciler.
 package gcal
 

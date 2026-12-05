@@ -2,7 +2,7 @@
 //
 // They are tracked in their own goose version table (x_goose_db_version), separate from
 // upstream's goose_db_version, so upstream migrations can be added in any order without goose
-// reporting "missing" versions (.fork/PLAN.md R3). Files use sequential versions (00001_...).
+// reporting "missing" versions (.fork/PLAN.md D3). Files use sequential versions (00001_...).
 // SQL only: upstream registers Go migrations in goose's global registry, which is disabled here.
 package migrations
 

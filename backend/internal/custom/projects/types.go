@@ -3,7 +3,7 @@
 //
 // Every repository method takes the caller's group ID and filters by it, so one group can
 // never read or modify another group's data. Upstream IDs (group, entity, maintenance entry)
-// are plain UUIDs; this package never touches upstream tables (R4).
+// are plain UUIDs; this package never touches upstream tables (D3).
 package projects
 
 import (

@@ -1,0 +1,5 @@
+# Upstream bookkeeping since the split (TASKS S1). The fork no longer rebases onto
+# sysadminsmedia/homebox; `main` stays a read-only mirror so upstream fixes can be reviewed and ported.
+# .fork/upstream-status.sh reads these two lines; update `reviewed` after each review (skill fork-port-upstream).
+fork_point=4d19c9e4d23ae3e55c12c844e4810b494a0f1318
+reviewed=4d19c9e4d23ae3e55c12c844e4810b494a0f1318

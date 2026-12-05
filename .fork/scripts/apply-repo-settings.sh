@@ -16,7 +16,7 @@ step() { printf '\n==> %s\n' "$*"; }
 gh auth status >/dev/null 2>&1 || { echo "Run 'gh auth login' first."; exit 1; }
 
 if [ "${1:-}" = "add-required-checks" ]; then
-  # Run after task F1 merged and x-ci / x-seam-guard have reported on custom at least once.
+  # Run after task F1 merged and x-ci has reported on custom at least once.
   step "Adding required status checks to 'custom — CI required'"
   id=$(gh api "repos/$REPO/rulesets" --jq '.[] | select(.name=="custom — CI required") | .id')
   [ -n "$id" ] || { echo "Ruleset not found; run the script without arguments first."; exit 1; }
@@ -31,6 +31,7 @@ if [ "${1:-}" = "add-required-checks" ]; then
   cat <<JSON | gh api -X PUT "repos/$REPO/rulesets/$id" --input - --silent
 {"rules":[
   {"type":"deletion"},
+  {"type":"non_fast_forward"},
   {"type":"pull_request","parameters":{"required_approving_review_count":0,"dismiss_stale_reviews_on_push":false,
     "require_code_owner_review":false,"require_last_push_approval":false,"required_review_thread_resolution":false}},
   {"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,
@@ -63,6 +64,8 @@ gh api -X PUT "repos/$REPO/actions/permissions" -F enabled=true -f allowed_actio
 gh api -X PUT "repos/$REPO/actions/permissions/workflow" \
   -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false --silent
 
+# custom no longer has these files (TASKS S1), but the `main` mirror does, and a push to main would run
+# them (docker-publish pushes to the same ghcr package). Keep them disabled.
 step "Disabling upstream workflows that don't apply to the fork"
 for wf in docker-publish.yaml docker-publish-hardened.yaml docker-publish-rootless.yaml \
           binaries-publish.yaml clear-stale-docker-images.yml issue-gatekeeper.yml \
@@ -72,9 +75,9 @@ for wf in docker-publish.yaml docker-publish-hardened.yaml docker-publish-rootle
   else echo "  skip $wf (not registered or already disabled)"; fi
 done
 
-step "Label rebase-break"
-gh label create rebase-break -R "$REPO" --color B60205 \
-  --description "custom no longer rebases cleanly onto main" --force
+step "Label upstream-watch"
+gh label create upstream-watch -R "$REPO" --color FBCA04 \
+  --description "upstream changes to review since the split" --force
 
 step "Security: secret scanning + push protection, Dependabot alerts on, Dependabot updates off"
 gh api -X PATCH "repos/$REPO" --input - --silent <<'JSON' || echo "  (secret scanning settings not available for this repo; skipped)"
@@ -115,6 +118,7 @@ gh api -X POST "repos/$REPO/rulesets" --input - --silent <<'JSON'
   "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}],
   "rules": [
     {"type": "deletion"},
+    {"type": "non_fast_forward"},
     {"type": "pull_request", "parameters": {
       "required_approving_review_count": 0,
       "dismiss_stale_reviews_on_push": false,

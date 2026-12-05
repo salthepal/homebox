@@ -114,7 +114,7 @@ func (s *Store) GroupIDs(ctx context.Context) ([]uuid.UUID, error) {
 
 // SweepOrphans removes the feed rows of groups that no longer exist and returns how many
 // were removed. existing returns the subset of the given IDs that are live groups (upstream
-// tables can't cascade into ours, R4). Run daily by the custom orphan sweep.
+// tables can't cascade into ours, D3). Run daily by the custom orphan sweep.
 func (s *Store) SweepOrphans(ctx context.Context, existing func(context.Context, []uuid.UUID) (map[uuid.UUID]struct{}, error)) (int, error) {
 	ids, err := s.GroupIDs(ctx)
 	if err != nil || len(ids) == 0 {

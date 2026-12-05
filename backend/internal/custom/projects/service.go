@@ -430,7 +430,7 @@ func (s *Service) release(gid, pid, sid uuid.UUID, prev Step) {
 
 // SweepOrphans removes references to upstream rows that no longer exist: project links and
 // step items for deleted items, and step maintenance IDs for deleted entries. Upstream
-// deletes bypass us and we hold no foreign keys (R4), so this runs daily.
+// deletes bypass us and we hold no foreign keys (D3), so this runs daily.
 func (s *Service) SweepOrphans(ctx context.Context) error {
 	if err := s.sweepGroups(ctx); err != nil {
 		return err

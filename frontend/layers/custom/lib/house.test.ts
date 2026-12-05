@@ -71,7 +71,7 @@ function project(over: Partial<XProject>): XProject {
   };
 }
 
-test("countdowns: open projects with a date, nearest first", () => {
+test("countdowns: active projects with a date, nearest first", () => {
   const list = [
     project({ id: "a", name: "Move-in", target_date: "2027-01-15", progress: { done: 3, total: 12 } }),
     project({ id: "b", name: "Closing", target_date: "2026-12-30T00:00:00Z", progress: { done: 7, total: 13 } }),
@@ -79,9 +79,12 @@ test("countdowns: open projects with a date, nearest first", () => {
     project({ id: "d", name: "Cancelled", status: "cancelled", target_date: "2026-12-10" }),
     project({ id: "e", name: "Undated" }),
     project({ id: "f", name: "Late", target_date: "2026-12-01" }),
+    project({ id: "g", name: "Paused", status: "on_hold", target_date: "2026-12-08" }),
+    project({ id: "h", name: "Someday", status: "idea", target_date: "2026-12-09" }),
+    project({ id: "i", name: "Planned", status: "planning", target_date: "2027-02-01" }),
   ];
   const got = countdowns(list, "2026-12-05");
-  expect(got.map(c => c.project.id)).toEqual(["f", "b", "a"]);
+  expect(got.map(c => c.project.id)).toEqual(["f", "b", "a", "i"]);
   expect(got[1]).toMatchObject({ date: "2026-12-30", days: 25, percent: 54 });
   expect(got[0]!.days).toBe(-4);
   expect(got[2]!.percent).toBe(25);

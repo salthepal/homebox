@@ -5,7 +5,7 @@
   import { filterZeroValues } from "~~/components/global/DetailsSection/types";
   import type { ItemAttachment } from "~~/lib/api/types/data-contracts";
   import MdiPackageVariant from "~icons/mdi/package-variant";
-  import { customItemTabs } from "~~/layers/custom/item-tabs"; // fork seam: .fork/SEAMS.txt
+  import { customItemTabs } from "~~/layers/custom/item-tabs"; // fork: see .fork/PLAN.md §4
   import MdiPlus from "~icons/mdi/plus";
   import MdiMinus from "~icons/mdi/minus";
   import MdiDelete from "~icons/mdi/delete";
@@ -479,7 +479,7 @@
         name: "global.maintenance",
         to: `/item/${itemId.value}/maintenance`,
       },
-      ...customItemTabs(itemId), // fork seam: .fork/SEAMS.txt
+      ...customItemTabs(itemId), // fork: see .fork/PLAN.md §4
       {
         id: "edit",
         name: "global.edit",

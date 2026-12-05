@@ -1,6 +1,6 @@
 // Package schema holds the ent schemas for the fork's custom tables (x_*).
 // These are generated into internal/custom/ent, a client separate from upstream's ent
-// (.fork/PLAN.md R2). Keep each schema in sync with the SQL in internal/custom/migrations.
+// (.fork/PLAN.md D3). Keep each schema in sync with the SQL in internal/custom/migrations.
 package schema
 
 import (

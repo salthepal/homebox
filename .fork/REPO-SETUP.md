@@ -30,10 +30,10 @@ The checklist below documents what the script sets.
 
 **Ruleset "custom — CI required"**, target `custom`
 - [ ] Restrict deletions ✔
-- [ ] Require status checks to pass: `x-ci / backend`, `x-ci / frontend`, `x-seam-guard / guard` (add once those workflows have run once, so the check names exist)
+- [ ] Require status checks to pass: `x-ci / backend`, `x-ci / frontend`, `custom Go (sqlite + postgres)` (add once x-ci has run once, so the check names exist). Since the split (TASKS S1) there is no `guard` check; remove it if it was ever added.
 - [ ] Require a pull request before merging ✔ (0 approvals)
-- [ ] **Do NOT block force pushes for the bypass actor**. Rebasing custom needs `--force-with-lease`.
-- [ ] Bypass list: **Repository admin**, mode "Always". This lets you or the rebase PAT push the rebased branch, while agent PRs still need green CI.
+- [ ] **Block force pushes** ✔. Since the split, `custom` is never rebased, so nothing needs to force-push it.
+- [ ] Bypass list: **Repository admin**, mode "Always" (for emergencies), while agent PRs still need green CI.
 
 ## 3. Actions (Settings → Actions → General)
 - [ ] Actions permissions: allow all actions (upstream pins actions by SHA).
@@ -42,11 +42,12 @@ The checklist below documents what the script sets.
   `Docker publish` (+ hardened, rootless), `binaries-publish`, `clear-stale-docker-images`, `issue-gatekeeper`,
   `update-currencies`, `copilot-setup-steps`, `upgrade-test`, `Pull Request CI`, `e2e-partial`.
   (`partial-backend.yaml` and `partial-frontend.yaml` are `workflow_call`-only. Leave them enabled, because `x-ci` reuses them.)
-  **Status 2026-12-04: not done yet; all of these were still enabled.** The weekly `x-fork-health` workflow opens a
-  `fork-health` issue listing any enabled upstream workflow (upstream adds new ones over time), so re-check after each rebase.
+  **Status 2026-12-05: done (all disabled).** Since the split these files are deleted on `custom`, but the `main` mirror
+  still has them and a push to `main` would run them, so keep them disabled. If upstream adds a new workflow that
+  triggers on push, disable it too.
 - [ ] Secret **`SYNC_TOKEN`** (Settings → Secrets and variables → Actions):
   a fine-grained PAT, resource owner `salthepal`, repo `salthepal/homebox` only. Permissions: **Contents: RW, Workflows: RW, Issues: RW, Metadata: R**. Expiry 1 year, with a calendar reminder to rotate it.
-  *Why a PAT:* `GITHUB_TOKEN` can't push commits that change `.github/workflows/*`. Upstream changes workflows often, so syncing `main` and rebasing `custom` both need the Workflows permission.
+  *Why a PAT:* `GITHUB_TOKEN` can't push commits that change `.github/workflows/*`. Upstream changes workflows often, so syncing the `main` mirror needs the Workflows permission.
 
 ## 4. Packages (GHCR)
 - [ ] After the first successful `x / Docker (custom)` run: github.com/salthepal?tab=packages → `homebox` → Package settings →
@@ -54,20 +55,15 @@ The checklist below documents what the script sets.
 - [ ] Optional: a package retention rule, or periodically delete old `custom-<sha>` tags.
 
 ## 5. Security and housekeeping
-- [ ] Settings → Code security: enable secret scanning + push protection. Dependabot alerts on. **Dependabot version-update PRs off** (deps come from upstream via rebase, R6).
-- [ ] Issues: enabled (the canary files `rebase-break` issues). Create label `rebase-break` (red).
+- [ ] Settings → Code security: enable secret scanning + push protection. Dependabot alerts on (since the split, dependencies are ours to patch). Dependabot version-update PRs: optional; off by default to keep noise down.
+- [ ] Issues: enabled (`x-upstream-watch` files `upstream-watch` issues). Label `upstream-watch` (the script creates it). The old `rebase-break` and `fork-health` labels can be deleted.
 - [ ] Optional: turn off Wiki/Projects/Discussions to cut noise.
 
 ## 6. Local clone (each machine you develop on)
 ```bash
 git remote add upstream https://github.com/sysadminsmedia/homebox.git
 ```
-```bash
-git config rerere.enabled true
-```
-```bash
-git config rerere.autoupdate true
-```
+Only needed to look at upstream directly; `.fork/upstream-status.sh` fetches it on its own.
 
 ## 7. Google Cloud (before task G1)
 - [ ] Create a project, e.g. "homebox-salitude". Enable the **Google Calendar API**.
@@ -79,7 +75,8 @@ git config rerere.autoupdate true
 ## 8. Ongoing routine
 | When | What |
 |------|------|
-| Daily (auto) | `x-sync-main` fast-forwards `main` from upstream. |
-| Weekly (auto) | `x-rebase` (scheduled run = canary, no push) trial-rebases `custom` onto `main` and runs tests. On failure it opens or updates a `rebase-break` issue. |
-| After upstream changes you want, ~monthly | Run **x-rebase** with `push: true` (Actions → Run workflow), or `.fork/rebase.sh` locally. Clean + green → it force-pushes `custom`. Otherwise fix conflicts locally (see TASKS.md "Rebase procedure"). |
+| Daily (auto) | `x-sync-main` fast-forwards the `main` mirror from upstream. |
+| Weekly (auto) | `x-upstream-watch` lists upstream commits since the last review (`.fork/UPSTREAM`) that look like fixes, plus published upstream advisories, and opens or updates an `upstream-watch` issue. |
+| When that issue opens | Port what matters with the `fork-port-upstream` skill (an agent can do it), then close the issue. |
 | After each merge to `custom` | `x-docker` publishes `:custom` → update the container in Unraid. |
+| After the split lands | Actions → the old `x-fork-health`, `x-rebase` and `x-seam-guard` workflows no longer have files and won't run; nothing to do. |

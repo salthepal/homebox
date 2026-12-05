@@ -1,10 +1,10 @@
 {
   "x": {
     "menu": {
+      "upkeep": "Upkeep",
       "projects": "Projects",
-      "calendar": "Calendar",
       "recurring": "Recurring",
-      "house": "House"
+      "calendar": "Calendar sync"
     },
     "projects": {
       "title": "Projects",
@@ -331,8 +331,8 @@
       "style": {
         "title": "House style",
         "subtitle": "Brick, slate and limestone, from the house itself. Off goes back to your previous theme.",
-        "light": "Gibson",
-        "night": "Gibson Night",
+        "light": "Day",
+        "night": "Night",
         "off": "Off"
       }
     }

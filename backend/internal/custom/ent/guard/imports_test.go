@@ -17,7 +17,7 @@ const upstreamEnt = "github.com/sysadminsmedia/homebox/backend/internal/data/" +
 
 // The generator resolves the bare identifier `ent` through goimports, which can pick upstream's
 // generated package (internal/data/ent) instead of entgo.io/ent. That silently couples the
-// custom client to upstream's generated code (.fork/PLAN.md R2/R10). Fail if any file under
+// custom client to upstream's generated code (.fork/PLAN.md D3/D10). Fail if any file under
 // internal/custom/ent imports upstream's ent package or any of its subpackages.
 func TestXCustomEntDoesNotImportUpstreamEnt(t *testing.T) {
 	root := ".." // internal/custom/ent

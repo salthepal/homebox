@@ -1,6 +1,6 @@
 // Package api holds the HTTP handlers for the fork's custom features, mounted under
 // /api/v1/x by backend/app/api/x_register.go. Handlers live outside upstream's swag scan
-// directories so they never touch the committed swagger output (.fork/PLAN.md R7).
+// directories so they never touch the committed swagger output (.fork/PLAN.md D6).
 package api
 
 import (

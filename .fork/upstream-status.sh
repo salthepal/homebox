@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Upstream drift report: how far the fork is behind sysadminsmedia/homebox, and which incoming
-# upstream changes are likely to hit the fork (seams, ent schema, migrations, packages our adapters use).
-# Read-only: fetches into FETCH_HEAD-style refs under refs/x-upstream/, never touches branches.
+# Upstream watch (TASKS S1). The fork split from sysadminsmedia/homebox at .fork/UPSTREAM's fork_point
+# and no longer rebases. This lists upstream commits since the last review (`reviewed`), flagging the
+# ones that look like security or bug fixes, so they can be ported by hand (skill fork-port-upstream).
+# Read-only: fetches into refs/x-upstream/main, never touches branches.
 #
 # Usage: .fork/upstream-status.sh [--short|--json]
 set -euo pipefail
@@ -9,52 +10,34 @@ cd "$(git rev-parse --show-toplevel)"
 mode="${1:-}"
 URL=https://github.com/sysadminsmedia/homebox
 
+val() { sed -n "s/^$1=//p" .fork/UPSTREAM; }
+fork_point=$(val fork_point)
+reviewed=$(val reviewed)
+
 git fetch -q --no-tags "$URL" "+main:refs/x-upstream/main" 2>/dev/null || { echo "upstream-status: fetch of $URL failed"; exit 2; }
-git fetch -q --no-tags origin "+main:refs/remotes/origin/main" "+custom:refs/remotes/origin/custom" 2>/dev/null || true
-
 up=refs/x-upstream/main
-mirror=$(git rev-parse -q --verify origin/main || true)
-custom=$(git rev-parse -q --verify origin/custom || git rev-parse HEAD)
-base=$(git merge-base "$custom" "$up")
-behind=$(git rev-list --count "$base..$up")
-mirror_behind=$([ -n "$mirror" ] && git rev-list --count "$mirror..$up" || echo "?")
-ours=$(git rev-list --count "$base..$custom")
-tag=$(git ls-remote --tags --refs "$URL" 2>/dev/null | awk '{sub("refs/tags/","",$2); print $2}' | grep -E '^v[0-9]' | grep -v -- '-rc' | sort -V | tail -1 || true)
-up_date=$(git log -1 --format=%cs "$up")
+git cat-file -e "$reviewed^{commit}" 2>/dev/null || git fetch -q --no-tags "$URL" "$reviewed" 2>/dev/null || true
 
-# Paths whose upstream changes need attention, by risk.
-mapfile -t seams < <(grep -v '^\s*#' .fork/SEAMS.txt | sed '/^\s*$/d')
-adapter_pkgs=$(grep -ho '"github.com/sysadminsmedia/homebox/backend/internal/[^"]*"' \
-  backend/internal/custom/upstream/*.go backend/app/api/x_*.go backend/internal/custom/xtest/*.go 2>/dev/null |
-  tr -d '"' | sed 's#github.com/sysadminsmedia/homebox/##' | grep -v '/custom' | sort -u)
-hits() { git diff --name-only "$base..$up" -- "$@" 2>/dev/null | sort -u; }
-seam_hits=$(hits "${seams[@]}")
-schema_hits=$(hits backend/internal/data/ent/schema backend/internal/data/migrations)
-adapter_hits=$(hits $adapter_pkgs)
-dep_hits=$(hits backend/go.mod frontend/package.json frontend/pnpm-lock.yaml)
-layer_hits=$(hits frontend/nuxt.config.ts frontend/plugins/i18n.ts frontend/composables/use-api.ts frontend/lib/requests)
+new=$(git rev-list --count "$reviewed..$up" 2>/dev/null || echo "?")
+FIX_RE='(^|[^a-z])(security|cve|ghsa|vuln|xss|csrf|ssrf|injection|traversal|auth|fix|bump)'
+fixes=$(git log --format='%h %s' "$reviewed..$up" 2>/dev/null | grep -Ei "$FIX_RE" || true)
+nfix=$(printf '%s' "$fixes" | grep -c . || true)
+tag=$(git ls-remote --tags --refs "$URL" 2>/dev/null | awk '{sub("refs/tags/","",$2); print $2}' | grep -E '^v[0-9]' | grep -v -- '-rc' | sort -V | tail -1 || true)
 
 if [ "$mode" = --json ]; then
   j() { printf '%s' "$1" | python3 -c 'import json,sys; print(json.dumps([l for l in sys.stdin.read().splitlines() if l]))'; }
-  cat <<EOF
-{"upstream_head":"$(git rev-parse --short "$up")","upstream_date":"$up_date","latest_tag":"$tag",
- "behind":$behind,"mirror_behind":"$mirror_behind","custom_commits":$ours,
- "seams":$(j "$seam_hits"),"schema_or_migrations":$(j "$schema_hits"),"adapter_packages":$(j "$adapter_hits"),
- "dependency_manifests":$(j "$dep_hits"),"frontend_layer_hooks":$(j "$layer_hits")}
-EOF
+  cat <<JSON
+{"fork_point":"${fork_point:0:7}","reviewed":"${reviewed:0:7}","upstream_head":"$(git rev-parse --short "$up")",
+ "latest_tag":"$tag","new_since_review":$new,"likely_fixes":$(j "$fixes")}
+JSON
   exit 0
 fi
 
-echo "upstream: $(git rev-parse --short "$up") ($up_date), latest release $tag"
-echo "custom is $behind commit(s) behind upstream (mirror main is $mirror_behind behind), with $ours fork commit(s) on top"
+echo "upstream (split at ${fork_point:0:7}): $new new commit(s) since last review ${reviewed:0:7}, $nfix look like fixes; latest release $tag"
 [ "$mode" = --short ] && exit 0
-[ "$behind" -eq 0 ] && { echo "Nothing to rebase."; exit 0; }
-
-section() { [ -n "$2" ] && { echo; echo "$1"; printf '%s\n' "$2" | sed 's/^/  /'; }; return 0; }
-echo; echo "Incoming upstream commits:"; git log --oneline "$base..$up" | sed 's/^/  /' | head -40
-section "SEAM files changed upstream (expect a rebase conflict, re-apply the spread/call):" "$seam_hits"
-section "Upstream ent schema / migrations changed (check R2-R4, adapter queries):" "$schema_hits"
-section "Packages our adapters import changed (compile errors land in internal/custom/upstream):" "$adapter_hits"
-section "Dependency manifests changed (take upstream's side, then re-check Dependabot):" "$dep_hits"
-section "Frontend files the layer relies on changed (i18n plugin, API client):" "$layer_hits"
-echo; echo "Next: follow the fork-sync-upstream skill (.claude/skills/fork-sync-upstream/SKILL.md)."
+[ "$new" = 0 ] && exit 0
+echo; echo "New upstream commits (* = looks like a fix):"
+git log --format='%h %s' "$reviewed..$up" | while read -r line; do
+  if printf '%s' "$line" | grep -Eqi "$FIX_RE"; then echo "  * $line"; else echo "    $line"; fi
+done | head -60
+echo; echo "Next: skill fork-port-upstream (.claude/skills/fork-port-upstream/SKILL.md)."

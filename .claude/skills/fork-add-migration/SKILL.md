@@ -1,12 +1,14 @@
 ---
 name: fork-add-migration
-description: Add a database table or column for the salthepal/homebox fork's custom features (goose SQL migration in both dialects, ent schema, regenerate the custom ent client safely, test on SQLite and Postgres). Use whenever custom code needs a schema change.
+description: Add a database table or column for salthepal/homebox's custom features (goose SQL migration in both dialects, ent schema, regenerate the custom ent client safely, test on SQLite and Postgres). Use whenever custom code needs a schema change.
 ---
 
 # Add a custom migration
 
-Custom migrations use their **own** goose table `x_goose_db_version` and their own embedded FS. They
-never touch upstream tables (R3, R4).
+Custom migrations use their **own** goose table `x_goose_db_version` and their own embedded FS (D3).
+This skill is for custom tables. Changing an **upstream** table (its ent schema and a migration in
+`backend/internal/data/migrations`) is allowed since the split, but as its own task: ask the owner first and log it
+in `.fork/UPSTREAM-PORTS.md`, because a later ported upstream migration may collide with it.
 
 1. **Number:** the next `0000N` after the highest file in `backend/internal/custom/migrations/postgres/`.
    Write **two** files with the same name, `0000N_x_<name>.sql`, one in `postgres/` and one in `sqlite3/`.

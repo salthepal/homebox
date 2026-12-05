@@ -1,21 +1,23 @@
-# salthepal/homebox — fork plan (overview)
+# salthepal/homebox — plan (overview)
 
 > **Agents: start with `.fork/AGENTS.md`; the rules below (§2) are binding. Work is tracked in `.fork/TASKS.md`, one task per PR.**
 > Repo/GitHub settings that a human must click through are in `.fork/REPO-SETUP.md`.
 
-## 0. What this fork is
+## 0. What this is
 
-- `sysadminsmedia/homebox` (**upstream**) → `salthepal/homebox:main` (**mirror**) → `salthepal/homebox:custom` (**our features**).
-- Personal features only: **Projects** (multi-step upgrades), **Google Calendar sync** and a private **ICS feed** for maintenance,
-  and **recurring maintenance** schedules.
-- Deployed on Unraid from `ghcr.io/salthepal/homebox:custom`, with Postgres. Reachable over Tailscale only (Tailscale Serve, `https://homebox.<tailnet>.ts.net`).
+- A **split** of `sysadminsmedia/homebox` (**upstream**), made on 2026-12-05 at upstream `4d19c9e` (just after v0.27.1),
+  recorded in `.fork/UPSTREAM` (TASKS S1). Before that it was a rebase-on-top fork with rules R1–R11; §6–§9 were written then,
+  and their R-numbers refer to those pre-split rules (kept as history, not binding).
+- What it adds on top of upstream Homebox: **Projects** (multi-step upgrades), **Google Calendar sync** and a private
+  **ICS feed** for maintenance, **recurring maintenance**, and a house dashboard with the **Gibson** themes and logo.
+- Deployed on Unraid from `ghcr.io/salthepal/homebox:custom`, with Postgres. Reachable over Tailscale only (Tailscale Serve,
+  `https://homebox.<tailnet>.ts.net`).
 
 ## 1. Branch model and flow
 
 ```
-upstream/main ──sync (x-sync-main.yml, daily)──▶ main  (pure mirror, never commit here)
-                                                  │
-                                    rebase (.fork/rebase.sh or x-rebase.yml)
+upstream/main ──sync (x-sync-main.yml, daily)──▶ main  (read-only mirror: where upstream fixes are ported from)
+                                                  ┆  review + cherry-pick by hand (skill fork-port-upstream)
                                                   ▼
 x/<feature> ──draft PR, squash-merge──▶ custom  (default branch, deployed)
                                                   │
@@ -24,40 +26,40 @@ x/<feature> ──draft PR, squash-merge──▶ custom  (default branch, deplo
 
 | Branch | Purpose | Who writes |
 |--------|---------|-----------|
-| `main` | Exact mirror of upstream `main`. Fast-forward only. | Only the sync workflow (or the GitHub "Sync fork" button). |
-| `custom` | `main` + our commits on top. **Default branch.** Deploy source. | Squash merges from `x/*` PRs, plus force-push after a rebase. |
+| `main` | Exact mirror of upstream `main`. Never built or deployed; only read when porting a fix. | Only the sync workflow. |
+| `custom` | The app. **Default branch.** Deploy source. Never force-pushed. | Squash merges from `x/*` PRs. |
 | `x/<feature>` | One task from TASKS.md = one branch = one PR into `custom`. | Agents/you. Deleted on merge. |
 
-- **Rebasing custom onto main:** run periodically (after a sync brings new upstream commits, at least monthly). A weekly scheduled run of `x-rebase` does a trial run (no push) and opens a `rebase-break` issue if it breaks. Use `git rebase main`, never `git merge main`. That keeps our delta as a clean stack of feature commits on top of upstream.
-- After a rebase, `custom` is force-pushed (`--force-with-lease`). Any open `x/*` branch must then be re-based: `git rebase --onto origin/custom <old-custom-sha> x/<feature>`.
-- Squash-merge every PR with a conventional prefix (`x(projects): …`, `x(gcal): …`, `x(fork): …`). One commit per feature step makes rebase conflicts small and attributable.
+- `custom` is **not** rebased onto `main` any more, and never merged with it. Upstream changes arrive only as reviewed,
+  hand-ported commits (§2 D9).
+- Squash-merge every PR with a conventional prefix (`x(projects): …`, `x(port): …`, `x(fork): …`).
 
-## 2. The rebase contract (rules every change must follow)
+## 2. Rules
 
-The rule behind all of these: **add new files, don't edit upstream files.** Edits to upstream files conflict on rebase. New files almost never do.
+Since the split, every file in the repo is ours to change, upstream's included. The rules that remain protect the
+running database, the two supported databases, and the ability to keep taking upstream's security fixes.
 
-| # | Rule | Why (what in this repo forces it) |
-|---|------|-----------------------------------|
-| R1 | All custom code lives in **custom-owned paths** (§3). Upstream files are edited only at the **seams** in `.fork/SEAMS.txt`, one line each. | Keeps rebase conflicts to a known handful of lines. `x-seam-guard` enforces it. |
-| R2 | **Never add or change ent schemas in `backend/internal/data/ent/schema`**, and never regenerate upstream ent. Custom tables use their **own ent client** in `backend/internal/custom/ent`. | Regenerating upstream ent rewrites ~128 generated files, and they'd conflict on every rebase. |
-| R3 | **Custom migrations use their own goose version table `x_goose_db_version`** and their own embedded FS. Never add files to `backend/internal/data/migrations/*`. SQL migrations only (no Go migrations: goose's Go registry is global). | goose refuses to start on out-of-order ("missing") versions. An upstream migration dated before ours would brick startup. |
-| R4 | **No `ALTER` of upstream tables, and no DB foreign keys pointing at upstream tables.** Store upstream IDs (`group_id`, `entity_id`, `maintenance_entry_id`) as plain UUID columns. Clean up orphans in app code. FKs *between our own tables* are fine. | Upstream drops and recreates tables (`recreate_item_templates`, `merge_entities`, the items→entities rename). An FK to them can block upstream migrations or, with cascades, silently wipe our rows. |
-| R5 | Tables are prefixed `x_`. API routes go under `/api/v1/x/...`. Env vars are prefixed `HBOX_X_`. Frontend routes go under `/x/...`. | No collisions with future upstream names. |
-| R6 | **No new Go or npm dependencies** unless already in `backend/go.mod` / `frontend/package.json`. `golang.org/x/oauth2` and `ardanlabs/conf` are already there. Write the Calendar REST calls and ICS output by hand. | Upstream bumps deps constantly, so `go.sum` and `pnpm-lock.yaml` would conflict on every rebase. **Amended (X1):** version bumps, `pnpm.overrides` and lockfile changes for security fixes are allowed (seam-guard warns); adding a new dependency is still rejected. On rebase, take upstream's side of those files and re-check Dependabot. |
-| R7 | Custom handlers are **not** in upstream swagger (they live in `backend/internal/custom/api`, outside the swag scan dirs). Don't run `task swag` / `task typescript-types` on custom changes. Custom TS types are hand-written in the layer. | `backend/app/api/static/docs/*` and `frontend/lib/api/types/*` are committed generated files. |
-| R8 | UI strings live in `frontend/layers/custom/locales/en.json`, merged at runtime. **Never edit `frontend/locales/*.json`.** | Weblate rewrites those files constantly. |
-| R9 | **Never edit upstream workflows.** Custom CI = `.github/workflows/x-*.yml`. Unwanted upstream workflows are disabled in the Actions UI. | Same conflict reason. |
-| R10 | Calls into upstream Go code go through **adapters in `backend/internal/custom/upstream/`**, one file per upstream package. | When upstream changes a signature, the break is confined to one file, and CI catches it at compile time. |
-| R11 | Custom code must work on **Postgres (primary) and SQLite**. Every custom migration exists in both `postgres/` and `sqlite3/`. Tests run on both. | Production is Postgres. Upstream supports both, and its tests default to SQLite. |
+| # | Rule | Why |
+|---|------|-----|
+| D1 | Work on a branch, open a **draft PR into `custom`**. **Never push to `main`** (mirror) and never force-push `custom`. | `custom` is what gets deployed; `main` must stay identical to upstream so fixes can be diffed and cherry-picked. |
+| D2 | Upstream files may be edited directly. Still put new fork features where the existing ones live (`backend/internal/custom/`, `frontend/layers/custom/`) unless the change *is* an upstream screen or behavior (logo, home page, nav, themes). | Keeps the fork's own code easy to find, and keeps upstream areas recognizable when porting a fix into them. |
+| D3 | **Database:** custom tables keep their `x_` prefix and their own goose table `x_goose_db_version`; add new tables as custom migrations, SQL only, in both `postgres/` and `sqlite3/`. Changing an **upstream** table (ent schema in `backend/internal/data/ent/schema` + a migration in `backend/internal/data/migrations`) is allowed, but as its own task, and the task must note it in `.fork/UPSTREAM-PORTS.md` (ported upstream migrations then need checking against it). No DB foreign keys from custom tables to upstream tables. | The live database already has both version tables. goose refuses out-of-order versions, so a later ported upstream migration can collide with one of ours. Upstream drops and recreates tables, so cross FKs can block migrations or cascade-delete our rows. |
+| D4 | Code works on **Postgres (primary) and SQLite**, with tests for both (`.fork/check.sh be be-pg`). | Production is Postgres; upstream's tests and many users run SQLite. |
+| D5 | **Dependencies:** a new Go or npm dependency needs a reason in the PR and goes in its own commit. Prefer the standard library and what is already there. | Smaller attack surface; every dependency is now ours to keep patched (Dependabot alerts stay on). |
+| D6 | **Generated code** (`task generate`, `task swag`, `task typescript-types`, `task db:generate`) may be regenerated, deliberately, in its own commit with nothing else in it. Agents ask before running them (they stay in `.claude/settings.json`'s deny list). Custom handlers stay outside the swagger scan; their TS types are hand-written in the layer. | Regeneration rewrites hundreds of files; isolated commits keep reviews and later ports readable. |
+| D7 | UI strings for fork features go in `frontend/layers/custom/locales/en.json`. `frontend/locales/*.json` may be edited now (Weblate no longer feeds this repo). | One place for the fork's own strings. |
+| D8 | Workflows are ours. Fork workflows are `x-*.yml`; upstream's publishing workflows are deleted on `custom` and stay **disabled** in the Actions UI (the `main` mirror still has them, and a push to `main` would run them). | `docker-publish*` would push to the same ghcr package as `:custom`; `clear-stale-docker-images` deletes images. |
+| D9 | **Upstream fixes:** `x-upstream-watch` (weekly) and `.fork/upstream-status.sh` list upstream commits since `reviewed` in `.fork/UPSTREAM`, flagging likely fixes and published advisories. Port what matters with the `fork-port-upstream` skill (one `x(port): …` PR, log it in `.fork/UPSTREAM-PORTS.md`), then move `reviewed` forward. | Without a rebase, security fixes only arrive if someone ports them. |
+| D10 | Calls from custom Go code into upstream packages keep going through **adapters in `backend/internal/custom/upstream/`** where they exist today; new code may call upstream packages directly. | The adapters still isolate the custom features from upstream-area refactors. |
 
-## 3. Layout (custom-owned paths)
+## 3. Layout
 
 ```
 .claude/CLAUDE.md  .claude/skills/  .claude/hooks/  .claude/settings.json   # Claude Code entry point, playbooks, session hook
 .fork/AGENTS.md  .fork/API.md  .fork/manifest.json  .fork/check.sh  .fork/upstream-status.sh   # tool-neutral agent tooling
-.fork/                                 # PLAN.md, TASKS.md, REPO-SETUP.md, SEAMS.txt, rebase.sh, seam-guard.sh
-.github/README.md                      # the fork's GitHub landing page (shown before the root README.md, which stays upstream's)
-.github/workflows/x-*.yml              # custom CI
+.fork/                                 # PLAN.md, TASKS.md, REPO-SETUP.md, UPSTREAM (fork point + review marker), UPSTREAM-PORTS.md
+.github/README.md                      # the GitHub landing page (shown before the root README.md, which is upstream's)
+.github/workflows/x-*.yml              # fork CI; partial-*.yaml and e2e-partial.yaml are upstream's reusable pieces x-ci uses
 backend/app/api/x_register.go          # package main: registerCustom(...), the entry point (+ x_gcal_register.go for the gcal wiring)
 backend/app/api/x_*_test.go            # tests that need package main
 backend/internal/custom/
@@ -65,26 +67,32 @@ backend/internal/custom/
   migrations/{postgres,sqlite3}/*.sql  # own goose FS, table x_goose_db_version
   migrations/migrations.go             # embed + Run(ctx, db, driver)
   ent/schema/*.go  ent/generate.go     # own ent client (generated code committed under ent/)
-  upstream/                            # adapters onto upstream repos/services (R10)
+  upstream/                            # adapters onto upstream repos/services (D10)
   projects/                            # Feature 1: repo + service
   gcal/  gcal/gcaltest/                 # Feature 2: oauth, REST client, reconciler; in-memory fake Google for tests
   ics/                                 # ICS feed: writer, token store, rate limiter
   xtest/                               # shared test DB helpers (SQLite / Postgres)
   api/                                 # chi handlers for /api/v1/x
-frontend/layers/custom/                # Nuxt layer (Nuxt 4.x auto-registers ~~/layers/*, no nuxt.config edit)
+frontend/layers/custom/                # Nuxt layer (Nuxt 4.x auto-registers ~~/layers/*)
   nuxt.config.ts  pages/x/**  pages/item/[id]/index/projects.vue
   components/  composables/  lib/api/  locales/en.json  plugins/x-i18n.ts  nav.ts  item-tabs.ts
 ```
 
-## 4. Seams (the only upstream edits). Source of truth: `.fork/SEAMS.txt`
+## 4. Upstream files the fork has changed
 
-| File | Exact change |
-|------|--------------|
-| `backend/app/api/main.go` | One line after `app.mountRoutes(router, chain, app.repos)` and `runner := graceful.NewRunner()`: `registerCustom(app, cfg, router, chain, runner)`. It runs custom migrations, opens the custom ent client on the same `*sql.DB`, mounts `/api/v1/x`, registers ent hooks, and adds background tasks. |
-| `frontend/layouts/default.vue` | Spread `...customNavItems(t, route)` into the nav array (around the `/maintenance` entry), plus its import. |
-| `frontend/pages/item/[id]/index.vue` | Spread `...customItemTabs(itemId)` into the tabs array (next to the `global.maintenance` tab), plus its import. |
+Since the split this list is informational (D2): it tells a porter where an upstream fix may not apply cleanly.
 
-Imports count as part of the seam. If upstream rewrites one of these areas, re-apply the single spread line. `git rerere` remembers the resolution.
+| File | Change |
+|------|--------|
+| `backend/app/api/main.go` | `registerCustom(app, cfg, router, chain, runner)` after `mountRoutes`/`NewRunner`: custom migrations, custom ent client, `/api/v1/x`, ent hooks, background tasks. |
+| `frontend/layouts/default.vue` | `...customNavItems(t, route)` in the nav array (the "Upkeep" group). |
+| `frontend/pages/item/[id]/index.vue` | `...customItemTabs(itemId)` in the item tabs. |
+| `frontend/pages/home/index.vue` | Replaced by the house dashboard (TASKS H6, S3). Still uses upstream's `statistics.ts` / `table.ts` next to it. |
+| `frontend/components/App/Logo.vue`, `HeaderText.vue` | The house mark instead of the box (S3). |
+| `frontend/public/favicon.svg`, `pwa-*.png`, `app.vue` / `nuxt.config.ts` theme color | House icon, brick theme color (S3). |
+| `frontend/lib/data/themes.ts`, `composables/use-theme.ts` | `gibson` and `gibson-night` registered (picker, dark list for the date picker). |
+| `.github/workflows/` | Upstream's publishing and PR workflows deleted (D8). |
+| `frontend/locales/zh-TW.test.ts` | Prettier fix (was the one lint warning). |
 
 ## 5. Facts about upstream that the implementation relies on (verified 2026-11-27)
 
@@ -204,5 +212,5 @@ the implementation is more specific than, or differs from, the plan. See [`READM
   - X5: frontend `useAction`/`useConfirm`/`fmtDate` everywhere, server-side progress and totals, a11y fixes.
   - X6: project steps in the ICS feed. X7: project list search, status filter, item filter, sort, `include_steps=false`.
   - X8: recurring maintenance (above). X9: Tailscale-only deploy; the ICS limiter reads `X-Forwarded-For` from the local proxy.
-- **CI note:** `x-ci` and `x-seam-guard` trigger only for PRs whose base is `custom`. A stacked PR (base = another feature branch) gets no checks until it is retargeted; if retargeting does not start them, run `x-ci` via *Run workflow* on the branch.
+- **CI note:** `x-ci` triggers only for PRs whose base is `custom`. A stacked PR (base = another feature branch) gets no checks until it is retargeted; if retargeting does not start them, run `x-ci` via *Run workflow* on the branch.
 

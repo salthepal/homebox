@@ -4,14 +4,19 @@
     "SessionStart": [
       {
         "matcher": "startup|resume",
-        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start.sh", "timeout": 60 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start.sh",
+            "timeout": 60
+          }
+        ]
       }
     ]
   },
   "permissions": {
     "allow": [
       "Bash(.fork/check.sh:*)",
-      "Bash(.fork/seam-guard.sh:*)",
       "Bash(.fork/upstream-status.sh:*)",
       "Bash(.fork/manifest-check.py:*)",
       "Bash(git status:*)",

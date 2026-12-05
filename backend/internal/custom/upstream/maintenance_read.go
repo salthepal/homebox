@@ -1,6 +1,6 @@
 // Package upstream holds adapters onto upstream (non-custom) code. Each file wraps one
 // upstream package so an upstream signature change breaks one file, at compile time
-// (.fork/PLAN.md R10). This file is the read side of upstream maintenance entries, used by
+// (.fork/PLAN.md D10). This file is the read side of upstream maintenance entries, used by
 // the Google Calendar reconciler.
 package upstream
 

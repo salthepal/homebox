@@ -120,7 +120,7 @@ html.theme-gibson-night,
 }
 
 /* Serif headings, like the lettering on a cast-iron house plate. System fonts only (no package). */
-:is(.theme-gibson, .theme-gibson-night) :is(h1, h2, h3) {
+:is(.theme-gibson, .theme-gibson-night) :is(h1, h2, h3, .x-wordmark) {
   font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   letter-spacing: 0.01em;
 }

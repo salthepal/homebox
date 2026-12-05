@@ -1,5 +1,5 @@
 // Merges the layer's locale files (keys under `x.*`) into the app's vue-i18n instance, so
-// upstream's frontend/locales/*.json never change (.fork/PLAN.md R8).
+// the fork's strings stay in one file of their own (.fork/PLAN.md D7).
 // enforce: "post" makes this run after upstream's plugins/i18n.ts, which provides $i18nGlobal.
 import type { Composer } from "vue-i18n";
 

@@ -12,6 +12,6 @@ if [ "${CLAUDE_CODE_REMOTE:-}" = true ] || [ ! -d frontend/node_modules ]; then
     command -v pnpm >/dev/null && (cd frontend && pnpm install --frozen-lockfile) >>"$log" 2>&1 ) >/dev/null 2>&1 &
 fi
 
-echo "Homebox fork (salthepal/homebox). Start with .claude/CLAUDE.md; checks: .fork/check.sh; API: .fork/API.md; surfaces: .fork/manifest.json."
+echo "Homebox (salthepal/homebox, split from upstream at v0.27.1). Start with .claude/CLAUDE.md; checks: .fork/check.sh; API: .fork/API.md; surfaces: .fork/manifest.json."
 timeout 20 .fork/upstream-status.sh --short 2>/dev/null || echo "(upstream status unavailable offline; run .fork/upstream-status.sh later)"
 exit 0
