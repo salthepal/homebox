@@ -57,7 +57,7 @@ Google Calendar shows which variables are missing.
 
 | Variable | Purpose |
 |----------|---------|
-| `HBOX_X_PUBLIC_BASE_URL` | External URL, e.g. `https://homebox.example.org`. Used for the OAuth redirect and event deep links. |
+| `HBOX_X_PUBLIC_BASE_URL` | External URL, e.g. `https://homebox.<tailnet>.ts.net` (the Tailscale Serve name). Used for the OAuth redirect and event deep links. |
 | `HBOX_X_GOOGLE_CLIENT_ID` / `HBOX_X_GOOGLE_CLIENT_SECRET` | Your own Google OAuth web client. |
 | `HBOX_X_SECRET_KEY` | 32 bytes, base64 (`openssl rand -base64 32`). Encrypts refresh tokens and signs OAuth state. Losing it means reconnecting Google. |
 | `HBOX_X_GCAL_SYNC_INTERVAL` | Periodic sync, default `15m`, minimum `1m`. |
@@ -72,8 +72,17 @@ Upstream also needs `HBOX_AUTH_API_KEY_PEPPER` (at least 32 bytes) or the server
 2. Pull `ghcr.io/salthepal/homebox:custom` (pin `:custom-<sha>` to hold a version) and add the variables above to the template.
 3. Google (once): follow [`REPO-SETUP.md`](REPO-SETUP.md) §7. The consent screen must be **In production**, or refresh tokens
    expire after 7 days. Redirect URI: `<PUBLIC_BASE_URL>/api/v1/x/gcal/callback`.
-4. Cloudflare Access: add a **bypass** policy for the path `/api/v1/x/calendar/*` only, or calendar apps cannot fetch the ICS
-   feed. Nothing else needs a bypass (the OAuth callback is a normal logged-in browser request).
+4. Reachability is **Tailscale only**: Tailscale Serve terminates TLS on `homebox.<tailnet>.ts.net` and proxies to the
+   container's port (e.g. `tailscale serve --bg http://127.0.0.1:7745` on the Unraid host). Everything, including the Google
+   OAuth callback (a normal logged-in browser request), works from tailnet devices.
+   - **ICS feed:** tailnet devices can subscribe as is. A calendar *service* that fetches from the internet (Google Calendar's
+     "From URL", iCloud) can't reach the tailnet; for that, expose **only** the feed path with Tailscale Funnel, on a port
+     of its own so the rest of the site stays private, for example
+     `tailscale funnel --bg --https=8443 --set-path=/api/v1/x/calendar http://127.0.0.1:7745/api/v1/x/calendar`
+     (check `tailscale funnel --help` for your version). The subscription URL is then the one shown on `/x/calendar` with
+     `:8443` added to the host. The feed is protected by its unguessable token, rate limiting and revocation.
+   - The rate limiter keys on the client address that Tailscale Serve/Funnel appends to `X-Forwarded-For` (trusted only
+     from loopback/private peers, i.e. the local proxy).
 5. Check: open `/x/calendar`, connect Google, pick the household calendar, press *Sync now*, and create a maintenance entry.
 
 ## Where things live
@@ -118,8 +127,10 @@ title. Branches are deleted after merge. Keeping up with upstream: see "Rebase p
 
 - The ICS feed token is part of the URL, and upstream's request logger writes request paths. Anyone with log access can read
   it. Rotate the token if that matters. A log-redaction seam would fix it but needs an extra upstream edit.
-- Rate limiting for the ICS feed trusts `CF-Connecting-IP` only from loopback/private peers (the Cloudflare tunnel connector).
-  Behind a different proxy on a private network, set that proxy to strip client-supplied copies of that header.
+- Rate limiting for the ICS feed trusts the rightmost `X-Forwarded-For` entry (Tailscale Serve/Funnel) and `CF-Connecting-IP`
+  (a Cloudflare tunnel) only from loopback/private peers. Behind another proxy on a private network, make sure it appends
+  the client to `X-Forwarded-For` and strips client-supplied `CF-Connecting-IP`.
+- Without Funnel the ICS feed is reachable only from tailnet devices.
 - Reconnecting a group with a **different** Google account drops the links but cannot remove the old account's events
   (the old credentials are gone). They stay on that calendar.
 - Project money is formatted in the group's currency; project step dates are date-only (no time zone).

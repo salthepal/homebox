@@ -73,7 +73,7 @@ git config rerere.autoupdate true
 - [ ] Create a project, e.g. "homebox-salitude". Enable the **Google Calendar API**.
 - [ ] OAuth consent screen: External, add yourself as a user. Scopes `calendar.events`, `calendar.calendarlist.readonly`. **Publishing status → In production** (unverified is fine for personal use; Testing mode expires refresh tokens after 7 days).
 - [ ] Credentials → OAuth client ID → Web application. Authorized redirect URI `https://<homebox-host>/api/v1/x/gcal/callback`.
-- [ ] Cloudflare Access (only if you use the ICS feed): add a **bypass** policy for the path `/api/v1/x/calendar/*` and nothing else, so calendar apps can fetch the feed.
+- [ ] ICS feed for internet calendar services only (tailnet devices need nothing): expose the path `/api/v1/x/calendar/` with Tailscale Funnel on its own port, nothing else. See `.fork/README.md` → Deploying.
 - [ ] Put client ID and secret into the Unraid template as `HBOX_X_GOOGLE_CLIENT_ID` / `HBOX_X_GOOGLE_CLIENT_SECRET`. Generate `HBOX_X_SECRET_KEY` with `openssl rand -base64 32`. Set `HBOX_X_PUBLIC_BASE_URL`.
 
 ## 8. Ongoing routine

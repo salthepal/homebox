@@ -51,8 +51,9 @@ type IcsFeedSource interface {
 // mountICS registers the read-only ICS feed (.fork/PLAN.md G4). Managing the token needs
 // the normal auth stack, and creating/rotating/revoking it needs group ownership. Fetching
 // the feed needs no Authorization header: calendar apps can't send a Bearer token, so it is
-// authenticated by the unguessable token in the path, and a Cloudflare Access bypass for
-// /api/v1/x/calendar/* is needed in front of it.
+// authenticated by the unguessable token in the path. Behind Tailscale Serve only tailnet
+// devices reach it; calendar services on the internet need Tailscale Funnel for
+// /api/v1/x/calendar/ (.fork/README.md, Deploying).
 func mountICS(r chi.Router, chain *errchain.ErrChain, userMW []errchain.Middleware, d Deps) {
 	limiter := d.IcsLimiter
 	if limiter == nil {
