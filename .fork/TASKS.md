@@ -484,12 +484,20 @@ A read-through of `internal/custom`, the `x_*` wiring in `app/api`, the custom l
   `privateExtendedProperty` filter the reconciler relies on); text-search indexes for projects (`ContainsFold` over a
   personal-size table is cheap); chunking the `IN (...)` lists (SQLite allows 32766 variables, far above the fork's data).
 
-### [ ] Y2 · Timeouts for Google Calendar calls
+### [x] Y2 · Timeouts for Google Calendar calls
 - In `newGcalReconciler` (`app/api/x_gcal_register.go`), pass `gcal.Options{HTTPClient: &http.Client{Timeout: 30 * time.Second}}`.
 - Give each reconcile run its own deadline (e.g. 5 min) in `Reconciler.runOne`, and the "Sync now" route as well, so
   nothing can hold `groupLock` indefinitely.
 **Done when:** a test against `gcaltest` with a handler that never answers returns an error within the deadline, and a
 settings update for that group succeeds afterwards (SQLite + Postgres).
+
+**Status (2026-12-05):** done in the `gcal` package rather than in `x_gcal_register.go`, so every caller gets it.
+`gcal.New` defaults `Options.HTTPClient` to a client with `DefaultHTTPTimeout` (30s), and `Service.Client` copies that
+Timeout onto the authorized client (`oauth2.NewClient` keeps the transport but drops the Timeout). `ReconcilerOptions.RunTimeout`
+(default `DefaultRunTimeout`, 5 min) bounds each run once the group lock is held; this covers the periodic sync, the
+queue and "Sync now". Tests in `gcal/timeout_test.go` (SQLite + Postgres): the default timeout reaches the API client, a stalled
+events call fails through the client timeout, and a stalled run ends at its deadline, records the error and frees the lock
+for `UpdateSettings`. Without the fix, both stall tests hang until the test timeout.
 
 ### [ ] Y3 · Faster Home
 - Start the Home fetches together (`Promise.all`, or `lazy: true` with per-section loading states) instead of one

@@ -62,7 +62,13 @@ type ReconcilerOptions struct {
 	Debounce time.Duration
 	// Now overrides the clock used for sync timestamps.
 	Now func() time.Time
+	// RunTimeout bounds one reconcile run, so a stalled Google call can't hold the group
+	// lock indefinitely (default DefaultRunTimeout).
+	RunTimeout time.Duration
 }
+
+// DefaultRunTimeout is the default deadline of one reconcile run.
+const DefaultRunTimeout = 5 * time.Minute
 
 // Reconciler keeps each group's Google calendar in line with Homebox (PLAN §7). It is safe
 // for concurrent use; reconciles of one group never overlap.
@@ -81,6 +87,9 @@ func NewReconciler(svc *Service, opt ReconcilerOptions, providers ...SourceProvi
 	}
 	if opt.Now == nil {
 		opt.Now = time.Now
+	}
+	if opt.RunTimeout <= 0 {
+		opt.RunTimeout = DefaultRunTimeout
 	}
 	return &Reconciler{svc: svc, providers: providers, opt: opt, queue: make(chan uuid.UUID, 256)}
 }
@@ -103,6 +112,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, gid uuid.UUID) (res Result, 
 	mu := groupLock(gid) // shared with calendar switch, disconnect and reconnect (lock.go)
 	mu.Lock()
 	defer mu.Unlock()
+
+	// The deadline starts once the lock is held: it bounds this run, not the wait for another.
+	ctx, cancel := context.WithTimeout(ctx, r.opt.RunTimeout)
+	defer cancel()
 
 	client, conn, err := r.svc.Client(ctx, gid)
 	if err != nil {
