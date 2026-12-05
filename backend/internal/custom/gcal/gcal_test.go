@@ -25,11 +25,14 @@ import (
 
 const householdCal = "household@group.calendar.google.com"
 
+// testBaseURL is the PUBLIC_BASE_URL used by these tests.
+const testBaseURL = "https://homebox.example.org"
+
 var testKey = bytes.Repeat([]byte{7}, 32)
 
 func testConfig() xconfig.Config {
 	return xconfig.Config{
-		PublicBaseURL:      "https://homebox.example.org",
+		PublicBaseURL:      testBaseURL,
 		GoogleClientID:     "client-id",
 		GoogleClientSecret: "client-secret",
 		SecretKey:          testKey,

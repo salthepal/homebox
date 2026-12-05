@@ -72,9 +72,9 @@ func TestCustomIcsFeedProjectSteps(t *testing.T) {
 
 	pid := e.jsonDo(t, http.MethodPost, "/projects", map[string]any{"name": "Kitchen"}, http.StatusCreated)
 	step := func(title string, due *time.Time, extra map[string]any) string {
-		b := map[string]any{"title": title}
+		b := map[string]any{jTitle: title}
 		if due != nil {
-			b["due_date"] = day(*due)
+			b[jDueDate] = day(*due)
 		}
 		for k, v := range extra {
 			b[k] = v
@@ -84,7 +84,7 @@ func TestCustomIcsFeedProjectSteps(t *testing.T) {
 	step("Paint", &soon, map[string]any{"est_cost": 40})
 	done := step("Buy paint", &soon, nil)
 	logged := step("Patch wall", &later, map[string]any{"entity_id": item.ID.String()})
-	step("Skip me", &soon, map[string]any{"status": "skipped"})
+	step("Skip me", &soon, map[string]any{jStatus: "skipped"})
 	step("No date", nil, nil)
 	old := today.AddDate(-2, 0, 0)
 	oldDone := step("Ancient", &old, nil)
@@ -96,8 +96,8 @@ func TestCustomIcsFeedProjectSteps(t *testing.T) {
 		map[string]any{"log_as_maintenance": true, "date": day(today)}, http.StatusOK)
 
 	cancelled := e.jsonDo(t, http.MethodPost, "/projects", map[string]any{"name": "Shed"}, http.StatusCreated)
-	e.jsonDo(t, http.MethodPost, "/projects/"+cancelled+"/steps", map[string]any{"title": "Build", "due_date": day(soon)}, http.StatusCreated)
-	e.jsonDo(t, http.MethodPut, "/projects/"+cancelled, map[string]any{"name": "Shed", "status": "cancelled"}, http.StatusOK)
+	e.jsonDo(t, http.MethodPost, "/projects/"+cancelled+"/steps", map[string]any{jTitle: "Build", jDueDate: day(soon)}, http.StatusCreated)
+	e.jsonDo(t, http.MethodPut, "/projects/"+cancelled, map[string]any{"name": "Shed", jStatus: "cancelled"}, http.StatusOK)
 
 	path, _ := e.feedPath(t)
 	rec := e.do(http.MethodGet, path, false)
@@ -117,9 +117,9 @@ func TestCustomIcsFeedProjectSteps(t *testing.T) {
 	etag := rec.Header().Get("ETag")
 
 	// A step change changes the ETag.
-	assert.Equal(t, http.StatusNotModified, e.get(path, map[string]string{"If-None-Match": etag}).Code)
-	paint := e.jsonDo(t, http.MethodPost, "/projects/"+pid+"/steps", map[string]any{"title": "Prime", "due_date": day(soon)}, http.StatusCreated)
-	rec = e.get(path, map[string]string{"If-None-Match": etag})
+	assert.Equal(t, http.StatusNotModified, e.get(path, map[string]string{hdrIfNoneMatch: etag}).Code)
+	paint := e.jsonDo(t, http.MethodPost, "/projects/"+pid+"/steps", map[string]any{jTitle: "Prime", jDueDate: day(soon)}, http.StatusCreated)
+	rec = e.get(path, map[string]string{hdrIfNoneMatch: etag})
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Contains(t, summaries(rec.Body.String()), "📋 Kitchen: Prime")
 	assert.Contains(t, rec.Body.String(), stepID(paint))
@@ -151,7 +151,7 @@ func TestCustomIcsFeedStepsShareTheCap(t *testing.T) {
 	pid := e.jsonDo(t, http.MethodPost, "/projects", map[string]any{"name": "P"}, http.StatusCreated)
 	for i, off := range []int{1, 300, 2, 600} {
 		d := today.AddDate(0, 0, off)
-		e.jsonDo(t, http.MethodPost, "/projects/"+pid+"/steps", map[string]any{"title": string(rune('a' + i)), "due_date": day(d)}, http.StatusCreated)
+		e.jsonDo(t, http.MethodPost, "/projects/"+pid+"/steps", map[string]any{jTitle: string(rune('a' + i)), jDueDate: day(d)}, http.StatusCreated)
 	}
 	path, _ := e.feedPath(t)
 	got := summaries(e.do(http.MethodGet, path, false).Body.String())

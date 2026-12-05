@@ -33,7 +33,7 @@ func TestXGcalDisconnectWaitsForRunningSync(t *testing.T) {
 	r := newRecEnv(t, nil)
 	r.lister.set(item("Flush tank", day(2027, 3, 14)))
 	bp := blockingProvider{entered: make(chan struct{}), release: make(chan struct{}),
-		inner: gcal.MaintenanceProvider{Source: r.lister, BaseURL: "https://homebox.example.org"}}
+		inner: gcal.MaintenanceProvider{Source: r.lister, BaseURL: testBaseURL}}
 	rec := gcal.NewReconciler(r.svc, gcal.ReconcilerOptions{}, bp)
 
 	syncDone := make(chan error, 1)
@@ -43,8 +43,8 @@ func TestXGcalDisconnectWaitsForRunningSync(t *testing.T) {
 	discDone := make(chan error, 1)
 	go func() { _, err := r.svc.Disconnect(context.Background(), r.gid, false); discDone <- err }()
 	select {
-	case <-discDone:
-		t.Fatal("Disconnect finished while a sync of the group was running")
+	case err := <-discDone:
+		t.Fatalf("Disconnect finished while a sync of the group was running (err: %v)", err)
 	case <-time.After(150 * time.Millisecond):
 	}
 

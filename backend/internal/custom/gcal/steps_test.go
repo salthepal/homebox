@@ -26,8 +26,8 @@ func newStepEnv(t *testing.T) stepEnv {
 	t.Helper()
 	r := newRecEnv(t, nil)
 	r.rec = gcal.NewReconciler(r.svc, gcal.ReconcilerOptions{Debounce: 30 * time.Millisecond},
-		gcal.MaintenanceProvider{Source: r.lister, BaseURL: "https://homebox.example.org"},
-		gcal.StepProvider{Source: gcal.EntStepLister{Ent: r.ent}, BaseURL: "https://homebox.example.org"})
+		gcal.MaintenanceProvider{Source: r.lister, BaseURL: testBaseURL},
+		gcal.StepProvider{Source: gcal.EntStepLister{Ent: r.ent}, BaseURL: testBaseURL})
 	return stepEnv{recEnv: r, repo: projects.NewRepo(r.ent, r.db.SQL, r.db.Dialect)}
 }
 

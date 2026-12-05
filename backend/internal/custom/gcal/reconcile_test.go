@@ -80,7 +80,7 @@ func newRecEnv(t *testing.T, tweak func(*gcal.Options)) recEnv {
 
 	l := &fakeLister{}
 	rec := gcal.NewReconciler(svc, gcal.ReconcilerOptions{Debounce: 30 * time.Millisecond},
-		gcal.MaintenanceProvider{Source: l, BaseURL: "https://homebox.example.org"})
+		gcal.MaintenanceProvider{Source: l, BaseURL: testBaseURL})
 	return recEnv{env: e, lister: l, rec: rec, svc: svc}
 }
 

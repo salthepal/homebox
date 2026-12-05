@@ -12,6 +12,14 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/projects"
 )
 
+// Item names reused across the list tests.
+const (
+	bathroomFan   = "Bathroom fan"
+	deckStain     = "Deck stain"
+	insulateAttic = "Insulate attic"
+	upgradeNAS    = "upgrade NAS"
+)
+
 // X7: search, status and item filters, and sort orders, identical on SQLite and Postgres.
 func TestXProjectsListFilterAndSort(t *testing.T) {
 	ctx := context.Background()
@@ -28,10 +36,10 @@ func TestXProjectsListFilterAndSort(t *testing.T) {
 		time.Sleep(5 * time.Millisecond) // distinct created_at
 		return p
 	}
-	attic := mk(gid, "Insulate attic", "Blown-in CELLULOSE", projects.StatusPlanning, 1, d(6))
-	nas := mk(gid, "upgrade NAS", "10GbE", projects.StatusInProgress, 3, nil)
-	deck := mk(gid, "Deck stain", "", projects.StatusDone, 0, d(3))
-	mk(gid, "Bathroom fan", "vent to the attic", projects.StatusIdea, 2, d(9))
+	attic := mk(gid, insulateAttic, "Blown-in CELLULOSE", projects.StatusPlanning, 1, d(6))
+	nas := mk(gid, upgradeNAS, "10GbE", projects.StatusInProgress, 3, nil)
+	deck := mk(gid, deckStain, "", projects.StatusDone, 0, d(3))
+	mk(gid, bathroomFan, "vent to the attic", projects.StatusIdea, 2, d(9))
 	mk(other, "Attic in another group", "", projects.StatusIdea, 3, nil)
 
 	item := uuid.New()
@@ -49,25 +57,25 @@ func TestXProjectsListFilterAndSort(t *testing.T) {
 		return out
 	}
 
-	assert.Equal(t, []string{"Bathroom fan", "Deck stain", "upgrade NAS", "Insulate attic"}, names(projects.ListFilter{}), "newest first")
-	assert.Equal(t, []string{"Bathroom fan", "Insulate attic"}, names(projects.ListFilter{Q: "ATTIC"}), "name or description, any case, own group only")
-	assert.Equal(t, []string{"Insulate attic"}, names(projects.ListFilter{Q: "cellulose"}))
+	assert.Equal(t, []string{bathroomFan, deckStain, upgradeNAS, insulateAttic}, names(projects.ListFilter{}), "newest first")
+	assert.Equal(t, []string{bathroomFan, insulateAttic}, names(projects.ListFilter{Q: "ATTIC"}), "name or description, any case, own group only")
+	assert.Equal(t, []string{insulateAttic}, names(projects.ListFilter{Q: "cellulose"}))
 	assert.Empty(t, names(projects.ListFilter{Q: "attic%"}), "% is literal")
 	assert.Empty(t, names(projects.ListFilter{Q: "N_S"}), "_ is literal")
-	assert.Equal(t, []string{"upgrade NAS", "Insulate attic"},
+	assert.Equal(t, []string{upgradeNAS, insulateAttic},
 		names(projects.ListFilter{Statuses: []string{projects.StatusPlanning, projects.StatusInProgress}}))
-	assert.Equal(t, []string{"Deck stain", "upgrade NAS"}, names(projects.ListFilter{EntityID: &item}))
+	assert.Equal(t, []string{deckStain, upgradeNAS}, names(projects.ListFilter{EntityID: &item}))
 	none := uuid.New()
 	assert.Empty(t, names(projects.ListFilter{EntityID: &none}))
-	assert.Equal(t, []string{"upgrade NAS"}, names(projects.ListFilter{EntityID: &item, Statuses: []string{projects.StatusInProgress}}))
+	assert.Equal(t, []string{upgradeNAS}, names(projects.ListFilter{EntityID: &item, Statuses: []string{projects.StatusInProgress}}))
 
-	assert.Equal(t, []string{"Bathroom fan", "Deck stain", "Insulate attic", "upgrade NAS"}, names(projects.ListFilter{Sort: projects.SortName}), "case-insensitive")
-	assert.Equal(t, []string{"upgrade NAS", "Bathroom fan", "Insulate attic", "Deck stain"}, names(projects.ListFilter{Sort: projects.SortPriority}))
-	assert.Equal(t, []string{"Deck stain", "Insulate attic", "Bathroom fan", "upgrade NAS"}, names(projects.ListFilter{Sort: projects.SortTargetDate}), "no target date last")
+	assert.Equal(t, []string{bathroomFan, deckStain, insulateAttic, upgradeNAS}, names(projects.ListFilter{Sort: projects.SortName}), "case-insensitive")
+	assert.Equal(t, []string{upgradeNAS, bathroomFan, insulateAttic, deckStain}, names(projects.ListFilter{Sort: projects.SortPriority}))
+	assert.Equal(t, []string{deckStain, insulateAttic, bathroomFan, upgradeNAS}, names(projects.ListFilter{Sort: projects.SortTargetDate}), "no target date last")
 
 	_, err := r.UpdateProject(ctx, gid, attic.ID, projects.ProjectInput{Name: attic.Name, Priority: 1})
 	require.NoError(t, err)
-	assert.Equal(t, "Insulate attic", names(projects.ListFilter{Sort: projects.SortUpdated})[0])
+	assert.Equal(t, insulateAttic, names(projects.ListFilter{Sort: projects.SortUpdated})[0])
 
 	for _, f := range []projects.ListFilter{
 		{Statuses: []string{"nope"}},

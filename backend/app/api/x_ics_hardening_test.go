@@ -100,18 +100,18 @@ func TestCustomIcsFeedETag(t *testing.T) {
 	assert.Equal(t, etag, e.get(path, nil).Header().Get("ETag"))
 
 	for _, inm := range []string{etag, "W/" + etag, `"nope", ` + etag, "*"} {
-		rec := e.get(path, map[string]string{"If-None-Match": inm})
+		rec := e.get(path, map[string]string{hdrIfNoneMatch: inm})
 		assert.Equal(t, http.StatusNotModified, rec.Code, inm)
 		assert.Empty(t, rec.Body.String(), inm)
 		assert.Equal(t, etag, rec.Header().Get("ETag"), inm)
 		assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"), inm)
 	}
-	assert.Equal(t, http.StatusOK, e.get(path, map[string]string{"If-None-Match": `"stale"`}).Code)
+	assert.Equal(t, http.StatusOK, e.get(path, map[string]string{hdrIfNoneMatch: `"stale"`}).Code)
 
 	// A change to the data changes the ETag, so the old one no longer matches.
 	other := time.Now().UTC().AddDate(0, 0, 30)
 	e.addEntry(t, e.gid, "Boiler", "flush", &other, nil)
-	rec := e.get(path, map[string]string{"If-None-Match": etag})
+	rec := e.get(path, map[string]string{hdrIfNoneMatch: etag})
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.NotEqual(t, etag, rec.Header().Get("ETag"))
 	assert.Contains(t, rec.Body.String(), "Boiler")
@@ -150,7 +150,7 @@ func TestCustomIcsFeedNoStoreHeadersEverywhere(t *testing.T) {
 	issue := e.do(http.MethodPost, "/api/v1/x/calendar/feed", true) // contains the secret URL
 	require.Equal(t, http.StatusCreated, issue.Code)
 	check("issue", issue)
-	check("status", e.do(http.MethodGet, "/api/v1/x/calendar/feed", true))
+	check(jStatus, e.do(http.MethodGet, "/api/v1/x/calendar/feed", true))
 
 	body := decodeBody[struct {
 		URL string `json:"url"`
