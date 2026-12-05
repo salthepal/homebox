@@ -14,7 +14,7 @@ import (
 )
 
 // XProject is a multi-step project (table x_projects). group_id is a plain UUID, not an
-// edge: upstream tables are never referenced by foreign key (.fork/PLAN.md R4).
+// edge: upstream tables are never referenced by foreign key (.fork/PLAN.md D3).
 type XProject struct {
 	ent.Schema
 }

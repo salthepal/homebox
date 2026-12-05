@@ -20,7 +20,7 @@ import (
 // before it brings that group's schedules in step.
 const recurringDebounce = 2 * time.Second
 
-// newRecurringService builds the service over the upstream adapters (R10) and registers the
+// newRecurringService builds the service over the upstream adapters (D10) and registers the
 // ent hook that enqueues a group whenever one of its maintenance entries changes.
 func newRecurringService(a *app, xc *xent.Client) *recurring.Service {
 	svc := recurring.NewService(

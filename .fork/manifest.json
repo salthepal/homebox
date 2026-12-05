@@ -1,5 +1,5 @@
 {
-  "about": "Machine-readable list of everything the fork adds on top of upstream. Checked against the code by .fork/manifest-check.py (run --write after adding routes, tables, env vars, tasks, pages or seams, then fill in the descriptions). Prose spec: .fork/API.md. Rules: .fork/PLAN.md.",
+  "about": "Machine-readable list of everything this repo adds on top of upstream Homebox (split at .fork/UPSTREAM's fork_point). Checked against the code by .fork/manifest-check.py (run --write after adding routes, tables, env vars, tasks or pages, then fill in the descriptions). Prose spec: .fork/API.md. Rules: .fork/PLAN.md.",
   "features": {
     "projects": "Multi-step upgrade projects with steps, costs, linked items; completing a step can log upstream maintenance.",
     "gcal": "One-way sync of maintenance (and project steps) to one shared Google calendar.",
@@ -322,11 +322,6 @@
       "purpose": "Debounced per-group recurring pass after maintenance entries change (ent hook)"
     }
   ],
-  "seams": [
-    "backend/app/api/main.go",
-    "frontend/layouts/default.vue",
-    "frontend/pages/item/[id]/index.vue"
-  ],
   "frontend": {
     "pages": [
       "/item/[id]/projects",
@@ -345,11 +340,6 @@
     "item_tabs": [
       "x-projects",
       "x-recurring"
-    ],
-    "overrides": {
-      "components/App/Logo.vue": "layers/custom/components/overrides/AppLogo.vue",
-      "components/App/HeaderText.vue": "layers/custom/components/overrides/AppHeaderText.vue",
-      "route /home": "layers/custom/components/overrides/HomePage.vue"
-    }
+    ]
   }
 }

@@ -1,6 +1,6 @@
 // Package config loads settings for the fork's custom features from HBOX_X_* environment
 // variables. It is deliberately independent of upstream's internal/sys/config so upstream
-// config changes never conflict with ours (.fork/PLAN.md R5).
+// config changes never conflict with ours (.fork/PLAN.md D3).
 package config
 
 import (

@@ -1,6 +1,6 @@
 # Fork API (`/api/v1/x`)
 
-The fork's own routes. They are deliberately **not** in upstream's swagger (PLAN R7). This file is the
+The fork's own routes. They are deliberately **not** in upstream's swagger (PLAN D6). This file is the
 spec; `.fork/manifest.json` is the machine-readable route list, and `.fork/manifest-check.py` fails CI
 if a route is registered in code but has no `### METHOD /path` section here (or the reverse).
 

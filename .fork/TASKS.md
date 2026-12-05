@@ -1,27 +1,25 @@
 # Task list and history
 
-> **Status (2026-12-04):** F1–F3, P1–P5, G1–G4 and X1 are merged into `custom`. The **X2–X10** audit round (below under
-> "Phase X") is done as a stack of draft PRs, one per task, each based on the previous one; merge them in order. Owner-side
-> items: disable upstream workflows, set `SYNC_TOKEN` and run `x-sync-main`/`x-rebase` once, back up Postgres before
-> deploying (migration `00005`, recurring maintenance), and enable Tailscale Funnel only if an internet calendar service must read the ICS feed.
+> **Status (2026-12-05):** the repo **split from upstream** (Phase S, below): no more rebasing, the seam rules R1–R11 are
+> replaced by D1–D10 (`PLAN.md` §2). Earlier phases are history; their R-numbers refer to the old rules.
 > See `README.md` for the overview and `PLAN.md` §9 for what was built.
 
 **How to work a task (agents):**
-1. Read `.fork/AGENTS.md`, then `.fork/PLAN.md` (rules R1–R11 are binding) and the task below. Do **one** task per PR.
+1. Read `.fork/AGENTS.md`, then `.fork/PLAN.md` (rules D1–D10 are binding) and the task below. Do **one** task per PR.
    For new work, first add a task to the end of this file (next free id), with a spec and a "Done when".
 2. Branch from latest `custom`: `x/<task-id>-<slug>` (e.g. `x/x3-backend-fixes`). **`custom` requires a PR (ruleset), so a
    direct push to it is rejected.** If your harness assigns a branch, use it and open the PR from there.
 3. Implement → `.fork/check.sh all` → open a **draft PR into `custom`** titled `x(<area>): <summary> [<task-id>]`.
 4. Tick the task's box in this file in the same PR, with a short **Status** note. Add anything surprising to "Notes for later tasks".
-5. Never push to `main`. Never edit upstream files except the seams listed in `.fork/SEAMS.txt`. If you think a new seam is
-   needed, stop and ask. Don't add one silently.
+5. Never push to `main`. Upstream files may be edited; list each one in `PLAN.md` §4. Ask before new dependencies,
+   upstream schema changes or running code generators.
 
 Checks (all in `.fork/check.sh`, which CI also runs; the per-task notes below still use these names):
 - **BE:** `.fork/check.sh be` (build, vet, **all** `internal/custom` tests, plus `TestCustom*` in `app/api`)
 - **BE-PG:** `.fork/check.sh be-pg` (same on Postgres; `$TEST_X_PG_DSN` or an auto-started local Postgres)
 - **FE:** `.fork/check.sh fe` (install, `lint:ci`, typecheck, layer unit tests)
 - **LINT:** `.fork/check.sh lint` (upstream's golangci-lint config over the whole backend, as upstream's `backend / Go` job does)
-- **SEAM:** `.fork/check.sh seam`. **MANIFEST:** `.fork/check.sh manifest`
+- **MANIFEST:** `.fork/check.sh manifest` (the old **SEAM** check was removed in S1)
 
 ---
 
@@ -173,13 +171,9 @@ Per-group revocable token (stored hashed), `GET /api/v1/x/calendar/{token}.ics`,
 
 ---
 
-## Rebase procedure (when x-rebase fails or opens a `rebase-break` issue)
-Full playbook: `.claude/skills/fork-sync-upstream/SKILL.md`. Drift report: `.fork/upstream-status.sh`.
-1. `.fork/rebase.sh` locally (rerere on; pushes `main` only with `--push-main`).
-2. Conflicts should only be in SEAMS.txt files. Re-apply the one-line spread/call into upstream's new version of the code.
-3. A compile error in `internal/custom/upstream/*` means upstream changed an API. Fix it in the adapter only.
-4. A custom test that fails after an upstream table change means R4 was violated somewhere, or an adapter query is stale. Fix it on our side.
-5. `.fork/check.sh all`, then push with the exact `git push --force-with-lease=custom:<old-sha> origin custom` line `rebase.sh` prints (owner), or open a PR from an `x/rebase-*` branch. Close the `rebase-break` issue.
+## Porting upstream fixes (since the split)
+Playbook: `.claude/skills/fork-port-upstream/SKILL.md`. Report: `.fork/upstream-status.sh`. Log: `.fork/UPSTREAM-PORTS.md`.
+(The old "Rebase procedure", `rebase.sh` and `x-rebase` were removed in S1.)
 
 ## Notes for later tasks
 - **Test naming:** tests in `backend/app/api` must be named `TestCustom*` (CI runs `-run '^TestCustom'` there). Everything under `internal/custom/...` runs in full.
@@ -408,7 +402,7 @@ Frontend only (upstream items/locations API + existing custom API, no new route 
 ### [x] H6 · One Home, house logo, tidier nav
 Feedback on H5: a Home *and* a House page was confusing, the style picker took a whole section, "Coming up" listed
 on-hold projects, the header still showed upstream's box, and the sidebar had four loose fork entries.
-- Home: upstream's `/home` route renders `components/overrides/HomePage.vue` (PLAN §4, build-time overrides): the house profile,
+- Home: upstream's `/home` route renders the house dashboard (first as a build-time override, replaced by a direct edit in S3): the house profile,
   upstream's quick statistics, active countdowns, season + floors, upstream's recently added and tags. `/x/house`
   redirects to `/home`; the "House" nav entry is gone.
 - House style: a compact Day / Night / Off switch in the profile header (`HouseStyleSwitch.vue`); `HouseStyleCard.vue`
@@ -416,7 +410,7 @@ on-hold projects, the header still showed upstream's box, and the sidebar had fo
 - Countdown: only `planning` and `in_progress` projects (`ACTIVE_STATUSES` in `lib/house.ts`); idea, on hold, done and
   cancelled are left out.
 - Logo: `HouseMark.vue`, a silhouette of the front on GibsonFacade's grid with lit windows, replaces upstream's box in
-  the sidebar, the header wordmark and the login pages (Vite override of `App/Logo.vue` and `App/HeaderText.vue`).
+  the sidebar, the header wordmark and the login pages (first through a Vite override, a direct edit since S3).
 - Nav: one collapsible "Upkeep" group after Maintenance (Projects, Recurring, Calendar sync), the same shape upstream
   uses for Profile and Collection. Same seam, no new one.
 **Done when:** `.fork/check.sh fe seam manifest` passes and the merged Home renders in Playwright.
@@ -426,3 +420,38 @@ on-hold projects, the header still showed upstream's box, and the sidebar had fo
 no upstream edit and no rebase conflict); it is added to the seam guard's owned paths and PLAN §3. `.fork/README.md` is
 condensed into the detailed reference (features, settings, deploying, layout, limits); the API listing moved to `API.md`.
 (Shipped on the Phase H branch, which is the only branch this harness can push.)
+
+---
+
+## Phase S — split from upstream
+The owner decided (2026-12-05) to stop rebasing onto sysadminsmedia/homebox: the fork had grown enough that the
+seam-only rules were costing more (build-time override tricks, a box logo and favicon that couldn't change, Gibson Night
+missing from upstream's dark list) than the free upstream updates were worth. Upstream security and bug fixes are still
+wanted, so `main` stays a mirror to port from. (Shipped on the H6 branch, which is the only branch this harness can push.)
+
+### [x] S1 · Retire the sync machinery
+- Removed `.fork/SEAMS.txt`, `seam-guard.sh`, `rebase.sh`, the `x-rebase` and `x-seam-guard` workflows, the
+  `fork-sync-upstream` skill, and the `seam` target of `check.sh`; `manifest-check.py` no longer tracks seams.
+- `.fork/UPSTREAM` records the fork point (`4d19c9e`) and the last reviewed upstream commit.
+  `.fork/upstream-status.sh` now lists upstream commits since that review and flags likely fixes.
+- `x-fork-health` became `x-upstream-watch` (weekly): likely fixes, published upstream advisories, and whether
+  `x-sync-main` still runs, as one `upstream-watch` issue.
+- Deleted upstream's publishing and PR workflows on `custom` (`docker-publish*`, `binaries-publish`,
+  `clear-stale-docker-images`, `issue-gatekeeper`, `update-currencies`, `copilot-setup-steps`, `upgrade-test`,
+  `pull-requests`). They stay disabled in the Actions UI because the `main` mirror still has them.
+- `apply-repo-settings.sh`: `custom` now blocks force pushes; label `upstream-watch` instead of `rebase-break`.
+**Done when:** `.fork/check.sh fe manifest` passes and `upstream-status.sh` reports against `.fork/UPSTREAM`.
+
+### [x] S2 · New rules and docs
+`PLAN.md` §0–§4 rewritten (branch model without rebase, rules D1–D10, upstream files changed), `AGENTS.md`,
+`.claude/CLAUDE.md`, both READMEs, `REPO-SETUP.md`, the skills (`fork-new-feature`, `fork-add-migration`) and a new
+`fork-port-upstream` skill. `.fork/UPSTREAM-PORTS.md` logs ports and any fork change to upstream tables.
+
+### [x] S3 · Direct edits instead of overrides
+- The H6 build-time overrides are gone: `frontend/pages/home/index.vue` is the house dashboard,
+  `components/App/Logo.vue` and `HeaderText.vue` render the house mark.
+- `public/favicon.svg` and `pwa-192x192.png` / `pwa-512x512.png` are the house icon; theme color is brick (`#9b3f30`).
+- `gibson` and `gibson-night` are registered in `lib/data/themes.ts` (they now show in the profile theme picker), and
+  `gibson-night` is in `darkThemes`, so the date picker and invite dialog go dark under Gibson Night.
+- Fixed the one lint warning (`locales/zh-TW.test.ts`).
+**Done when:** `.fork/check.sh fe manifest` passes and the production build has no box logo.

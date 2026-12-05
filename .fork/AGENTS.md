@@ -1,36 +1,35 @@
 # Agent guide (any agent: Claude Code, Hermes, Copilot, …)
 
-`salthepal/homebox` is a **personal fork** of `sysadminsmedia/homebox`. It adds Projects, Google Calendar
-sync, a private ICS feed and recurring maintenance, and keeps tracking upstream with a clean rebase. Claude Code
-loads `.claude/CLAUDE.md`, which points here. This file is the tool-neutral version.
+`salthepal/homebox` is a personal Homebox that **split from `sysadminsmedia/homebox`** on 2026-12-05 (at upstream
+`4d19c9e`, just after v0.27.1). It adds Projects, Google Calendar sync, a private ICS feed, recurring maintenance and a
+house dashboard. It no longer rebases onto upstream; upstream fixes are reviewed and ported by hand. Claude Code loads
+`.claude/CLAUDE.md`, which points here. This file is the tool-neutral version.
 
 ## Start here (2 minutes)
 | Question | Answer |
 |---|---|
-| What does the fork add? | `.fork/manifest.json` (machine-readable: routes, tables, env vars, tasks, seams, pages) and `.fork/README.md` |
+| What does it add over upstream? | `.fork/manifest.json` (machine-readable: routes, tables, env vars, tasks, pages) and `.fork/README.md` |
 | How do I call its API? | `.fork/API.md` |
-| What rules must I follow? | `.fork/PLAN.md` §2 (R1–R11, binding) |
-| Is the fork behind upstream? | `.fork/upstream-status.sh` (`--json`, `--short`) |
-| How do I run the checks? | `.fork/check.sh [be\|be-pg\|lint\|fe\|seam\|manifest\|all]` (CI runs the same script; `lint` is upstream's golangci-lint, which upstream's `backend / Go` job also runs over our tests) |
+| What rules must I follow? | `.fork/PLAN.md` §2 (D1–D10, binding) |
+| Which upstream files were changed? | `.fork/PLAN.md` §4 |
+| Anything new upstream to port? | `.fork/upstream-status.sh` (`--json`, `--short`); log in `.fork/UPSTREAM-PORTS.md` |
+| How do I run the checks? | `.fork/check.sh [be\|be-pg\|lint\|fe\|manifest\|all]` (CI runs the same script) |
 | What was done, what's next? | `.fork/TASKS.md` |
-| How do I do X? | Step-by-step playbooks in `.claude/skills/*/SKILL.md` (plain Markdown, usable by any agent): `fork-sync-upstream`, `fork-new-feature`, `fork-add-migration`, `fork-deploy` |
+| How do I do X? | Playbooks in `.claude/skills/*/SKILL.md` (plain Markdown, usable by any agent): `fork-new-feature`, `fork-add-migration`, `fork-port-upstream`, `fork-deploy` |
 
 ## Non-negotiables
-- Branch from `custom` and open a **draft PR into `custom`**. Never push to `main`, which is an upstream mirror.
-  Never push to `custom` directly; it is protected.
-- **Add new files; don't edit upstream files.** The only exceptions are the seam lines in `.fork/SEAMS.txt`.
-  `.fork/seam-guard.sh` enforces this.
-- No new Go or npm dependencies. Version bumps for security fixes are allowed with a warning (see TASKS X1).
-- Never regenerate upstream code. **Don't run** `task setup`, `task generate`, `task db:generate`, `task pr`,
-  `task swag` or `task typescript-types`. They rewrite go.mod, upstream ent, swagger and TS types. Upstream's
-  `.github/AGENTS.md` says to run some of these before every commit; **for this fork that instruction is overridden.**
-- Don't touch `frontend/locales/*.json` (Weblate-owned) or upstream workflows (`.github/workflows/` files
-  not named `x-*`).
-- Custom code works on **Postgres and SQLite**, with tests for both (`.fork/check.sh be be-pg`).
-- After changing routes, tables, env vars, tasks, pages or seams: `.fork/manifest-check.py --write`, fill in
-  the TODOs, and update `.fork/API.md`.
-- Repo settings (rulesets, secrets, enabling or disabling workflows) are the owner's. Report them; don't
-  change them. `x-fork-health` opens a `fork-health` issue when they drift.
+- Branch from `custom` and open a **draft PR into `custom`**. Never push to `main` (a read-only mirror of upstream,
+  kept for porting fixes) and never push or force-push `custom` directly; it is what gets deployed.
+- Upstream files may be edited (D2), but fork features stay in `backend/internal/custom/` and `frontend/layers/custom/`,
+  and every upstream file you change goes in PLAN §4.
+- **Ask first** before adding a Go or npm dependency (D5), changing an upstream database table (D3), or running a
+  code generator (`task generate|db:generate|swag|typescript-types|setup|pr`, D6). Generated code goes in its own commit.
+- Custom tables keep the `x_` prefix and the separate `x_goose_db_version` table; migrations in both dialects.
+- Code works on **Postgres and SQLite**, with tests for both (`.fork/check.sh be be-pg`).
+- After changing routes, tables, env vars, tasks or pages: `.fork/manifest-check.py --write`, fill in the TODOs, and
+  update `.fork/API.md`.
+- Repo settings (rulesets, secrets, enabling or disabling workflows) are the owner's. Report them; don't change them.
+  Upstream's publishing workflows must stay disabled in the Actions UI (the `main` mirror still has them).
 
 ## Environment notes
 - `go.mod` pins Go 1.27. Older local Go downloads it automatically (`GOTOOLCHAIN=auto`).

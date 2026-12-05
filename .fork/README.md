@@ -1,23 +1,23 @@
-# Fork reference
+# Reference
 
-salthepal's fork of [sysadminsmedia/homebox](https://github.com/sysadminsmedia/homebox). The landing page is
+salthepal's Homebox, split from [sysadminsmedia/homebox](https://github.com/sysadminsmedia/homebox) on 2026-12-05. The landing page is
 [`../.github/README.md`](../.github/README.md); this file covers the features in detail, settings, deploying and limits.
 
-`main` mirrors upstream (never commit there); `custom` is `main` plus the fork, the default branch and what is deployed.
-Other docs here: [`AGENTS.md`](AGENTS.md) (start here as an agent), [`PLAN.md`](PLAN.md) (design, rebase rules R1–R11),
-[`TASKS.md`](TASKS.md) (history), [`API.md`](API.md) (routes), [`manifest.json`](manifest.json) (everything the fork adds,
-checked in CI), [`REPO-SETUP.md`](REPO-SETUP.md) (GitHub and Google setup), [`SEAMS.txt`](SEAMS.txt) (the only upstream
-files edited).
+`custom` is the app: the default branch and what is deployed. `main` mirrors upstream (never commit there) and is only
+read when porting an upstream fix. Other docs here: [`AGENTS.md`](AGENTS.md) (start here as an agent),
+[`PLAN.md`](PLAN.md) (design, rules D1–D10, upstream files changed), [`TASKS.md`](TASKS.md) (history), [`API.md`](API.md)
+(routes), [`manifest.json`](manifest.json) (everything added, checked in CI), [`REPO-SETUP.md`](REPO-SETUP.md) (GitHub and
+Google setup), [`UPSTREAM`](UPSTREAM) and [`UPSTREAM-PORTS.md`](UPSTREAM-PORTS.md) (split point, upstream review, ports).
 
 ## Features
 
-**Home page and Gibson themes** (`/home`, which replaces upstream's dashboard; `/x/house` redirects there). A drawing
+**Home page and Gibson themes** (`/home`, in place of upstream's dashboard; `/x/house` redirects there). A drawing
 of the house front; the house item's custom fields as facts (the first item named "Whole House" by default; the pencil
 changes it); upstream's quick statistics; countdowns to active (planning or in-progress) projects with a target date;
 recurring maintenance due in the next 90 days; floors (top-level locations, their rooms and item counts); upstream's
 recently added items and tags. The *Day / Night / Off* switch next to the house name sets the whole app to **Gibson**
-or **Gibson Night**; *Off* restores the previous theme. Per browser, like every theme. The house silhouette replaces
-upstream's box logo in the sidebar, header and login pages. The fork's pages sit in one *Upkeep* group in the sidebar.
+or **Gibson Night**; *Off* restores the previous theme. Per browser, like every theme. The house silhouette is the logo
+(sidebar, header, login pages, browser tab and app icon). The fork's pages sit in one *Upkeep* group in the sidebar.
 
 **Projects** (`/x/projects`, and a *Projects* tab on items). An ordered checklist of steps (`todo`, `doing`, `blocked`,
 `done`, `skipped`) with budget, estimated and actual costs, and linked items. A step is done only through *Complete*;
@@ -47,12 +47,12 @@ All optional, prefixed `HBOX_X_`. Without them everything but Google Calendar wo
 | `HBOX_X_SECRET_KEY` | `openssl rand -base64 32`. Encrypts tokens, signs OAuth state; losing it means reconnecting Google. |
 | `HBOX_X_GCAL_SYNC_INTERVAL` | Periodic sync, default `15m`, minimum `1m`. |
 
-Upstream also requires `HBOX_AUTH_API_KEY_PEPPER` (32+ bytes).
+Homebox also requires `HBOX_AUTH_API_KEY_PEPPER` (32+ bytes).
 
 ## Deploying (Unraid, Postgres, Tailscale)
 
 1. **Back up Postgres.** Custom migrations (`00001`–`00005`) are forward-only and kept in their own table,
-   `x_goose_db_version`; they never touch upstream tables.
+   `x_goose_db_version`; they never touch upstream tables. Ported upstream migrations run as upstream's did.
 2. Pull `ghcr.io/salthepal/homebox:custom` (or pin `:custom-<sha>`) and set the variables above.
 3. Google, once: [`REPO-SETUP.md`](REPO-SETUP.md) §7. Set the consent screen to **In production** (refresh tokens die
    after 7 days in Testing). Redirect URI: `<PUBLIC_BASE_URL>/api/v1/x/gcal/callback`.
@@ -64,24 +64,26 @@ Upstream also requires `HBOX_AUTH_API_KEY_PEPPER` (32+ bytes).
 ## Where things live
 
 ```
-backend/app/api/x_*.go           wiring into upstream's app; one seam in main.go
+backend/app/api/x_*.go           wiring into the app; called from main.go
 backend/internal/custom/         config/ migrations/ ent/ (own client), projects/ gcal/ ics/, upstream/ (adapters), api/
 frontend/layers/custom/          Nuxt layer: pages/x/*, components, composables, locales, nav.ts, item-tabs.ts, theme CSS
-.github/workflows/x-*.yml        fork CI, image build, upstream sync, rebase canary
+.github/workflows/x-*.yml        CI, image build, upstream mirror sync, weekly upstream watch
 ```
 
-## Working on the fork
+## Working on it
 
-Add new files; edit upstream only at the seams in `SEAMS.txt`; no new dependencies; never regenerate upstream's ent,
-swagger or types; support Postgres and SQLite (full rules: [`PLAN.md`](PLAN.md) §2, enforced by `seam-guard.sh` in CI).
-Branch from `custom`, open a draft PR into `custom`, squash-merge as `x(<area>): …`.
+Any file may change, upstream's included; fork features stay in the custom paths, and changed upstream files are listed
+in [`PLAN.md`](PLAN.md) §4. Ask before new dependencies, upstream schema changes or regenerating code; support Postgres
+and SQLite (full rules: [`PLAN.md`](PLAN.md) §2). Branch from `custom`, open a draft PR into `custom`, squash-merge as
+`x(<area>): …`.
 
 ```bash
-.fork/check.sh all        # or a subset: be | be-pg | lint | fe | seam | manifest
-.fork/upstream-status.sh  # how far behind upstream
+.fork/check.sh all        # or a subset: be | be-pg | lint | fe | manifest
+.fork/upstream-status.sh  # upstream commits since the last review, likely fixes flagged
 ```
 
-Keeping up with upstream: "Rebase procedure" in [`TASKS.md`](TASKS.md) and `REPO-SETUP.md` §8.
+Upstream fixes: `x-upstream-watch` opens an `upstream-watch` issue weekly when there is something to look at; port with
+the `fork-port-upstream` skill (`.claude/skills/`).
 
 ## Known limitations
 
@@ -89,5 +91,4 @@ Keeping up with upstream: "Rebase procedure" in [`TASKS.md`](TASKS.md) and `REPO
 - ICS rate limiting trusts `X-Forwarded-For` (rightmost) and `CF-Connecting-IP` only from loopback or private peers.
 - Without Funnel, the ICS feed reaches tailnet devices only.
 - Reconnecting with a different Google account can't remove the old account's events.
-- Under Gibson Night, upstream's date picker and invite dialog stay light (they use upstream's dark-theme list).
 - The real Google flow has been tested only against a fake; verify once after the first deploy.

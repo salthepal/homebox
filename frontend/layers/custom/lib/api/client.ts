@@ -1,5 +1,5 @@
 // Typed client for the fork's /api/v1/x endpoints. Hand-written on purpose: custom handlers
-// are not in upstream's swagger, so frontend/lib/api/types is never regenerated (R7).
+// are not in upstream's swagger, so frontend/lib/api/types is never regenerated (D6).
 import { BaseAPI, route } from "~~/lib/api/base";
 
 // ---- Google Calendar types (G1) ----

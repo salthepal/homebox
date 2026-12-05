@@ -177,7 +177,7 @@ func (h *icsHandlers) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A token whose group was deleted stops working immediately (the row can't cascade from
-	// upstream tables, R4); remove it as we go.
+	// upstream tables, D3); remove it as we go.
 	exists, err := h.groups.GroupExists(r.Context(), gid)
 	if err != nil {
 		log.Err(err).Msg("ics feed: group lookup failed")

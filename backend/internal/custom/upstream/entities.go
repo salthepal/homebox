@@ -1,5 +1,5 @@
 // Package upstream holds the adapters between custom code and upstream Homebox packages,
-// one file per upstream package (.fork/PLAN.md R10). When upstream changes a signature, the
+// one file per upstream package (.fork/PLAN.md D10). When upstream changes a signature, the
 // break is confined to these files and shows up at compile time.
 package upstream
 

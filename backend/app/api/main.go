@@ -242,7 +242,7 @@ func run(cfg *config.Config) error {
 	app.mountRoutes(router, chain, app.repos)
 
 	runner := graceful.NewRunner()
-	if err := registerCustom(app, cfg, router, chain, runner); err != nil { // fork seam: .fork/SEAMS.txt
+	if err := registerCustom(app, cfg, router, chain, runner); err != nil { // fork: see .fork/PLAN.md §4
 		return err
 	}
 

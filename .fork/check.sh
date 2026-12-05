@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The fork's checks in one place. CI (x-ci, x-rebase) and agents call this script, so local
+# The fork's checks in one place. CI (x-ci) and agents call this script, so local
 # and CI checks cannot drift apart.
 #
-# Usage: .fork/check.sh [be|be-pg|lint|fe|seam|manifest|all]...   (default: all)
+# Usage: .fork/check.sh [be|be-pg|lint|fe|manifest|all]...   (default: all)
 #
 #   be        go build, go vet, every test under internal/custom, and the TestCustom* tests in app/api (SQLite)
 #   be-pg     the same tests against Postgres (TEST_X_DB=postgres). Uses $TEST_X_PG_DSN, or starts a
@@ -11,7 +11,6 @@
 #             upstream's "backend / Go" job does (it lints our test files too). Uses $GOLANGCI_LINT, or
 #             golangci-lint on PATH, or builds the latest one with the repo's Go into ~/.cache/x-golangci.
 #   fe        pnpm install --frozen-lockfile, lint:ci, typecheck, and the layer's unit tests
-#   seam      .fork/seam-guard.sh (rebase contract)
 #   manifest  .fork/manifest-check.py (manifest.json and API.md match the code)
 #
 # Env: X_CHECK_SKIP_INSTALL=1 skips pnpm install. GO_TEST_FLAGS adds flags to every go test (e.g. -race).
@@ -95,7 +94,6 @@ check_lint() {
   ok+=(lint)
 }
 
-check_seam() { say "seam guard"; "$ROOT/.fork/seam-guard.sh"; ok+=(seam); }
 check_manifest() { say "manifest"; "$ROOT/.fork/manifest-check.py"; ok+=(manifest); }
 
 targets=("$@"); [ ${#targets[@]} -gt 0 ] || targets=(all)
@@ -105,11 +103,10 @@ for t in "${targets[@]}"; do
     be-pg) check_be_pg ;;
     fe) check_fe ;;
     lint) check_lint ;;
-    seam) check_seam ;;
     manifest) check_manifest ;;
-    all) check_seam; check_manifest; check_be; check_lint; check_be_pg; check_fe ;;
+    all) check_manifest; check_be; check_lint; check_be_pg; check_fe ;;
     -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
-    *) echo "unknown target: $t (be|be-pg|lint|fe|seam|manifest|all)"; exit 2 ;;
+    *) echo "unknown target: $t (be|be-pg|lint|fe|manifest|all)"; exit 2 ;;
   esac
 done
 say "passed: ${ok[*]}"

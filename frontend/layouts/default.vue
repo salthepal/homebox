@@ -254,7 +254,7 @@
   import MdiLogout from "~icons/mdi/logout";
   import MdiFileDocumentMultiple from "~icons/mdi/file-document-multiple";
   import MdiChevronRight from "~icons/mdi/chevron-right";
-  import { customNavItems } from "~~/layers/custom/nav"; // fork seam: .fork/SEAMS.txt
+  import { customNavItems } from "~~/layers/custom/nav"; // fork: see .fork/PLAN.md §4
 
   import {
     Sidebar,
@@ -446,7 +446,7 @@
       name: computed(() => t("menu.maintenance")),
       to: "/maintenance",
     },
-    ...customNavItems(t, route), // fork seam: .fork/SEAMS.txt
+    ...customNavItems(t, route), // fork: see .fork/PLAN.md §4
     {
       icon: MdiAccount,
       id: 6,

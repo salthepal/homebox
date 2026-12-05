@@ -1,5 +1,5 @@
-# Fork-only CI for the custom branch. Reuses upstream's partial workflows unchanged (R9)
-# and adds custom-code tests on SQLite and Postgres (R11).
+# Fork-only CI for the custom branch. Reuses upstream's partial workflows unchanged (D8)
+# and adds custom-code tests on SQLite and Postgres (D4).
 name: x-ci
 
 on:

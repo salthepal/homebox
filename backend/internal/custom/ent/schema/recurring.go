@@ -13,7 +13,7 @@ import (
 )
 
 // XMaintenanceSchedule is a recurring maintenance schedule (table x_maintenance_schedules,
-// X8). group_id, entity_id and current_entry_id point at upstream rows by plain UUID (R4).
+// X8). group_id, entity_id and current_entry_id point at upstream rows by plain UUID (D3).
 type XMaintenanceSchedule struct {
 	ent.Schema
 }

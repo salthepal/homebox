@@ -1,12 +1,12 @@
-# Homebox: salthepal's fork
+# Homebox: salthepal's edition
 
-A personal fork of [Homebox](https://github.com/sysadminsmedia/homebox), the home inventory app, extended for running
-a house: multi-step projects, recurring maintenance, calendar sync and a house dashboard. It rebases cleanly onto
-upstream, so upstream releases keep flowing in.
+A personal Homebox, split from [sysadminsmedia/homebox](https://github.com/sysadminsmedia/homebox) (the home inventory
+app) at v0.27.1 and extended for running a house: multi-step projects, recurring maintenance, calendar sync and a house
+dashboard. It no longer follows upstream releases; upstream security and bug fixes are reviewed weekly and ported by hand.
 
 Upstream's own README is [`README.md`](../README.md); its docs are at [homebox.software](https://homebox.software/en/).
 
-## What the fork adds
+## What it adds
 
 | Feature | Where | In short |
 |---|---|---|
@@ -28,14 +28,14 @@ reached over Tailscale. Settings, deploy steps and known limits: [`.fork/README.
 
 | Branch | What it is |
 |---|---|
-| `custom` | Default branch: upstream plus the fork. What gets deployed. |
-| `main` | An exact mirror of upstream. Never committed to. |
+| `custom` | Default branch: the app. What gets deployed. |
+| `main` | An exact mirror of upstream, kept only to port fixes from. Never committed to. |
 
 ## Working on it
 
-Fork code lives in its own paths (`backend/internal/custom/`, `frontend/layers/custom/`, `.fork/`); upstream files
-change only at three one-line seams, so rebases stay small. Start with [`.fork/AGENTS.md`](../.fork/AGENTS.md); run
-`.fork/check.sh all` before pushing.
+New features live in their own paths (`backend/internal/custom/`, `frontend/layers/custom/`, `.fork/`); upstream files
+are changed where it makes sense and listed in [`.fork/PLAN.md`](../.fork/PLAN.md) §4. Start with
+[`.fork/AGENTS.md`](../.fork/AGENTS.md); run `.fork/check.sh all` before pushing.
 
 ## License
 

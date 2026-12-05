@@ -60,7 +60,7 @@ func registerCustom(a *app, cfg *config.Config, router *chi.Mux, chain *errchain
 		log.Info().Strs("missing", missing).Msg("google calendar sync disabled")
 	}
 
-	// Orphan sweeper: upstream deletes bypass custom tables and there are no FKs (R4).
+	// Orphan sweeper: upstream deletes bypass custom tables and there are no FKs (D3).
 	runner.AddPlugin(NewTask("x-projects-sweep", 24*time.Hour, func(ctx context.Context) {
 		if err := deps.Projects.SweepOrphans(ctx); err != nil {
 			log.Error().Err(err).Msg("custom projects orphan sweep failed")
@@ -84,13 +84,13 @@ func registerCustom(a *app, cfg *config.Config, router *chi.Mux, chain *errchain
 	return nil
 }
 
-// gcalOptions wires the upstream group adapter into the gcal service (R10).
+// gcalOptions wires the upstream group adapter into the gcal service (D10).
 func gcalOptions(a *app) gcal.Options {
 	g := upstream.NewGroups(a.db)
 	return gcal.Options{IsMember: g.IsMember, GroupsExist: g.ExistingIDs}
 }
 
-// newProjectsService wires the Projects service onto upstream via the adapters (R10).
+// newProjectsService wires the Projects service onto upstream via the adapters (D10).
 func newProjectsService(a *app, xc *xent.Client, db *sql.DB, dialect string) *projects.Service {
 	svc := projects.NewService(
 		projects.NewRepo(xc, db, dialect),
