@@ -1,10 +1,7 @@
 package api
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -16,11 +13,8 @@ import (
 
 	"github.com/sysadminsmedia/homebox/backend/internal/core/services"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/projects"
-	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 	"github.com/sysadminsmedia/homebox/backend/internal/web/adapters"
 )
-
-const maxBody = 1 << 20
 
 // ---- wire types (snake_case JSON; dates "YYYY-MM-DD", timestamps RFC3339) ----
 
@@ -220,39 +214,6 @@ func stepInput(b StepBody) (projects.StepInput, error) {
 }
 
 // ---- plumbing ----
-
-// mapErr turns repo/service errors into HTTP errors (404 for rows in other groups too).
-func mapErr(err error) error {
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, projects.ErrNotFound):
-		return validate.NewRequestError(errors.New("not found"), http.StatusNotFound)
-	case errors.Is(err, projects.ErrInvalid):
-		return validate.NewRequestError(err, http.StatusBadRequest)
-	case errors.Is(err, projects.ErrConflict):
-		return validate.NewRequestError(err, http.StatusConflict)
-	}
-	return err
-}
-
-func decode[T any](r *http.Request, allowEmpty bool) (T, error) {
-	var v T
-	body := http.MaxBytesReader(nil, r.Body, maxBody)
-	dec := json.NewDecoder(body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&v); err != nil {
-		if errors.Is(err, io.EOF) && allowEmpty {
-			return v, nil
-		}
-		return v, validate.NewRequestError(fmt.Errorf("invalid request body: %w", err), http.StatusBadRequest)
-	}
-	// Exactly one JSON value: anything after it (another value, garbage) is a 400.
-	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return v, validate.NewRequestError(errors.New("invalid request body: unexpected data after JSON value"), http.StatusBadRequest)
-	}
-	return v, nil
-}
 
 func routeID(r *http.Request, key string) (uuid.UUID, error) {
 	return adapters.RouteUUID(r, key)

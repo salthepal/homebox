@@ -101,32 +101,25 @@ func (e *projectsEnv) do(method, path, token string, body any) *httptest.Respons
 	return rec
 }
 
-func decodeInto[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
-	t.Helper()
-	var v T
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &v), rec.Body.String())
-	return v
-}
-
 func (e *projectsEnv) createProject(token string, body map[string]any) xapi.ProjectDTO {
 	e.t.Helper()
 	rec := e.do(http.MethodPost, pathProjects, token, body)
 	require.Equal(e.t, http.StatusCreated, rec.Code, rec.Body.String())
-	return decodeInto[xapi.ProjectDTO](e.t, rec)
+	return decodeBody[xapi.ProjectDTO](e.t, rec)
 }
 
 func (e *projectsEnv) addStep(token string, pid uuid.UUID, body map[string]any) xapi.StepDTO {
 	e.t.Helper()
 	rec := e.do(http.MethodPost, fmt.Sprintf("/projects/%s/steps", pid), token, body)
 	require.Equal(e.t, http.StatusCreated, rec.Code, rec.Body.String())
-	return decodeInto[xapi.StepDTO](e.t, rec)
+	return decodeBody[xapi.StepDTO](e.t, rec)
 }
 
 func (e *projectsEnv) getProject(token string, pid uuid.UUID) xapi.ProjectDTO {
 	e.t.Helper()
 	rec := e.do(http.MethodGet, fmt.Sprintf("/projects/%s", pid), token, nil)
 	require.Equal(e.t, http.StatusOK, rec.Code, rec.Body.String())
-	return decodeInto[xapi.ProjectDTO](e.t, rec)
+	return decodeBody[xapi.ProjectDTO](e.t, rec)
 }
 
 // createItem creates a real upstream item (under a container) in group gid.
@@ -185,7 +178,7 @@ func TestCustomProjectsHappyPath(t *testing.T) {
 	rec := e.do(http.MethodPatch, fmt.Sprintf("/projects/%s/steps/order", p.ID), e.tokA,
 		map[string]any{"step_ids": []uuid.UUID{s3.ID, s1.ID, s2.ID}})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	got := decodeInto[xapi.ProjectDTO](t, rec)
+	got := decodeBody[xapi.ProjectDTO](t, rec)
 	require.Len(t, got.Steps, 3)
 	assert.Equal(t, []uuid.UUID{s3.ID, s1.ID, s2.ID}, []uuid.UUID{got.Steps[0].ID, got.Steps[1].ID, got.Steps[2].ID})
 	assert.InDelta(t, 100, got.EstCostTotal, 0.001)
@@ -194,7 +187,7 @@ func TestCustomProjectsHappyPath(t *testing.T) {
 	rec = e.do(http.MethodPut, fmt.Sprintf("/projects/%s/entities", p.ID), e.tokA,
 		map[string]any{jEntityIDs: []uuid.UUID{nas, switchItem}})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	got = decodeInto[xapi.ProjectDTO](t, rec)
+	got = decodeBody[xapi.ProjectDTO](t, rec)
 	assert.ElementsMatch(t, []uuid.UUID{nas, switchItem}, got.EntityIDs)
 	names := map[string]bool{}
 	for _, en := range got.Entities {
@@ -216,7 +209,7 @@ func TestCustomProjectsHappyPath(t *testing.T) {
 	rec = e.do(http.MethodPost, fmt.Sprintf("/projects/%s/steps/%s/complete", p.ID, s1.ID), e.tokA,
 		map[string]any{"actual_cost": 72.25})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	done := decodeInto[xapi.StepDTO](t, rec)
+	done := decodeBody[xapi.StepDTO](t, rec)
 	assert.Equal(t, "done", done.Status)
 	assert.NotNil(t, done.CompletedAt)
 	require.NotNil(t, done.MaintenanceEntryID)
@@ -243,7 +236,7 @@ func TestCustomProjectsHappyPath(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	rec = e.do(http.MethodPost, fmt.Sprintf("/projects/%s/steps/%s/complete", p.ID, s3.ID), e.tokA, nil)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	assert.Nil(t, decodeInto[xapi.StepDTO](t, rec).MaintenanceEntryID)
+	assert.Nil(t, decodeBody[xapi.StepDTO](t, rec).MaintenanceEntryID)
 
 	// Progress and totals; the project is NOT auto-closed.
 	got = e.getProject(e.tokA, p.ID)
@@ -257,7 +250,7 @@ func TestCustomProjectsHappyPath(t *testing.T) {
 		"name": "Upgrade NAS to 10GbE", jStatus: "done", "priority": 2,
 	})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	got = decodeInto[xapi.ProjectDTO](t, rec)
+	got = decodeBody[xapi.ProjectDTO](t, rec)
 	assert.Equal(t, "done", got.Status)
 	assert.NotNil(t, got.CompletedAt)
 	assert.Nil(t, got.TargetDate, "PUT is a full replace")
@@ -266,17 +259,17 @@ func TestCustomProjectsHappyPath(t *testing.T) {
 	other := e.createProject(e.tokA, map[string]any{"name": "Second", jStatus: "planning"})
 	rec = e.do(http.MethodGet, pathProjects, e.tokA, nil)
 	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Len(t, decodeInto[[]xapi.ProjectDTO](t, rec), 2)
+	assert.Len(t, decodeBody[[]xapi.ProjectDTO](t, rec), 2)
 	rec = e.do(http.MethodGet, "/projects?status=planning", e.tokA, nil)
 	require.Equal(t, http.StatusOK, rec.Code)
-	list := decodeInto[[]xapi.ProjectDTO](t, rec)
+	list := decodeBody[[]xapi.ProjectDTO](t, rec)
 	require.Len(t, list, 1)
 	assert.Equal(t, other.ID, list[0].ID)
 	rec = e.do(http.MethodGet, "/projects?status=bogus", e.tokA, nil)
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 	rec = e.do(http.MethodGet, fmt.Sprintf("/entities/%s/projects", switchItem), e.tokA, nil)
 	require.Equal(t, http.StatusOK, rec.Code)
-	byItem := decodeInto[[]xapi.ProjectDTO](t, rec)
+	byItem := decodeBody[[]xapi.ProjectDTO](t, rec)
 	require.Len(t, byItem, 1)
 	assert.Equal(t, p.ID, byItem[0].ID)
 	rec = e.do(http.MethodGet, fmt.Sprintf("/entities/%s/projects", uuid.New()), e.tokA, nil)
@@ -428,7 +421,7 @@ func TestCustomProjectsValidationAndAuth(t *testing.T) {
 	assert.Len(t, got.Steps, 1)
 	assert.Empty(t, got.EntityIDs)
 	rec := e.do(http.MethodGet, pathProjects, e.tokA, nil)
-	assert.Len(t, decodeInto[[]xapi.ProjectDTO](t, rec), 1)
+	assert.Len(t, decodeBody[[]xapi.ProjectDTO](t, rec), 1)
 
 	// Unknown IDs are 404.
 	assert.Equal(t, http.StatusNotFound, e.do(http.MethodGet, fmt.Sprintf("/projects/%s", uuid.New()), e.tokA, nil).Code)
@@ -450,7 +443,7 @@ func TestCustomProjectsSweepOrphans(t *testing.T) {
 	onGone := e.addStep(e.tokA, p.ID, map[string]any{jTitle: "on gone", jEntityID: goneItem})
 	rec = e.do(http.MethodPost, fmt.Sprintf("/projects/%s/steps/%s/complete", p.ID, logged.ID), e.tokA, nil)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	entryID := *decodeInto[xapi.StepDTO](t, rec).MaintenanceEntryID
+	entryID := *decodeBody[xapi.StepDTO](t, rec).MaintenanceEntryID
 
 	pb := e.createProject(e.tokB, map[string]any{"name": "B"})
 	rec = e.do(http.MethodPut, fmt.Sprintf("/projects/%s/entities", pb.ID), e.tokB, map[string]any{jEntityIDs: []uuid.UUID{bItem}})

@@ -20,7 +20,6 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/gcal"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ics"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/upstream"
-	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 )
 
 // Default feed rate limit: requests per client IP per window.
@@ -46,14 +45,6 @@ type IcsFeedSource interface {
 	ListForFeed(ctx context.Context, gid uuid.UUID, completedSince, scheduledUntil time.Time, limit int) ([]upstream.MaintenanceItem, error)
 }
 
-// IcsGroups answers the group questions the feed needs (upstream.Groups implements it).
-type IcsGroups interface {
-	// IsOwner reports whether the user owns the group.
-	IsOwner(ctx context.Context, gid, uid uuid.UUID) (bool, error)
-	// GroupExists reports whether the group still exists.
-	GroupExists(ctx context.Context, gid uuid.UUID) (bool, error)
-}
-
 // mountICS registers the read-only ICS feed (.fork/PLAN.md G4). Managing the token needs
 // the normal auth stack, and creating/rotating/revoking it needs group ownership. Fetching
 // the feed needs no Authorization header: calendar apps can't send a Bearer token, so it is
@@ -71,7 +62,7 @@ func mountICS(r chi.Router, chain *errchain.ErrChain, userMW []errchain.Middlewa
 	h := &icsHandlers{
 		store:   ics.NewStore(d.Ent),
 		feed:    d.IcsFeed,
-		groups:  d.IcsGroups,
+		groups:  d.Groups,
 		baseURL: strings.TrimRight(d.Config.PublicBaseURL, "/"),
 		limiter: limiter,
 		limit:   limit,
@@ -87,7 +78,7 @@ func mountICS(r chi.Router, chain *errchain.ErrChain, userMW []errchain.Middlewa
 type icsHandlers struct {
 	store   *ics.Store
 	feed    IcsFeedSource
-	groups  IcsGroups
+	groups  Groups
 	baseURL string
 	limiter *ics.Limiter
 	limit   int
@@ -103,24 +94,6 @@ func noStore(w http.ResponseWriter) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 }
 
-// requireOwner allows only owners of the caller's group. It fails closed: with no group
-// adapter wired, nobody manages the feed.
-func (h *icsHandlers) requireOwner(r *http.Request) error {
-	auth := services.NewContext(r.Context())
-	owner := false
-	if h.groups != nil {
-		var err error
-		owner, err = h.groups.IsOwner(r.Context(), auth.GID, auth.UID)
-		if err != nil {
-			return err
-		}
-	}
-	if !owner {
-		return validate.NewRequestError(errors.New("only the group owner can manage the calendar feed"), http.StatusForbidden)
-	}
-	return nil
-}
-
 // status is readable by any member. It never reveals the token.
 func (h *icsHandlers) status(w http.ResponseWriter, r *http.Request) error {
 	auth := services.NewContext(r.Context())
@@ -132,11 +105,17 @@ func (h *icsHandlers) status(w http.ResponseWriter, r *http.Request) error {
 	return server.JSON(w, http.StatusOK, st)
 }
 
+// issueResponse is the feed status plus the secret URL, returned only by create/rotate.
+type issueResponse struct {
+	ics.Status
+	URL string `json:"url"`
+}
+
 // issue creates or rotates the group's feed token and returns the feed URL. This response
 // is the only time the token is visible. The URL is absolute when HBOX_X_PUBLIC_BASE_URL is
 // set and a root-relative path otherwise (the UI resolves it against the page origin).
 func (h *icsHandlers) issue(w http.ResponseWriter, r *http.Request) error {
-	if err := h.requireOwner(r); err != nil {
+	if err := requireOwner(r, h.groups, "manage the calendar feed"); err != nil {
 		return err
 	}
 	auth := services.NewContext(r.Context())
@@ -149,16 +128,13 @@ func (h *icsHandlers) issue(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	noStore(w)
-	return server.JSON(w, http.StatusCreated, map[string]any{
-		"url":        h.baseURL + "/api/v1/x/calendar/" + token + ".ics",
-		"exists":     st.Exists,
-		"created_at": st.CreatedAt,
-		"rotated_at": st.RotatedAt,
+	return server.JSON(w, http.StatusCreated, issueResponse{
+		Status: st, URL: h.baseURL + "/api/v1/x/calendar/" + token + ".ics",
 	})
 }
 
 func (h *icsHandlers) revoke(w http.ResponseWriter, r *http.Request) error {
-	if err := h.requireOwner(r); err != nil {
+	if err := requireOwner(r, h.groups, "manage the calendar feed"); err != nil {
 		return err
 	}
 	auth := services.NewContext(r.Context())

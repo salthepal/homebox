@@ -17,7 +17,7 @@ func (e *projectsEnv) listProjects(token string) []xapi.ProjectDTO {
 	e.t.Helper()
 	rec := e.do(http.MethodGet, pathProjects, token, nil)
 	require.Equal(e.t, http.StatusOK, rec.Code, rec.Body.String())
-	return decodeInto[[]xapi.ProjectDTO](e.t, rec)
+	return decodeBody[[]xapi.ProjectDTO](e.t, rec)
 }
 
 // Issue #14: entity_ids is accepted on project create and update.
@@ -35,7 +35,7 @@ func TestCustomProjectsEntityIDsOnCreateAndUpdate(t *testing.T) {
 
 	rec := e.do(http.MethodGet, fmt.Sprintf("/entities/%s/projects", house), e.tokA, nil)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	byEntity := decodeInto[[]xapi.ProjectDTO](t, rec)
+	byEntity := decodeBody[[]xapi.ProjectDTO](t, rec)
 	require.Len(t, byEntity, 1)
 	assert.Equal(t, p.ID, byEntity[0].ID)
 
@@ -46,19 +46,19 @@ func TestCustomProjectsEntityIDsOnCreateAndUpdate(t *testing.T) {
 	} {
 		rec = e.do(http.MethodPut, path(p.ID), e.tokA, body)
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-		assert.Equal(t, []uuid.UUID{house}, decodeInto[xapi.ProjectDTO](t, rec).EntityIDs)
+		assert.Equal(t, []uuid.UUID{house}, decodeBody[xapi.ProjectDTO](t, rec).EntityIDs)
 	}
 
 	// Update with a list replaces the links; [] clears them.
 	rec = e.do(http.MethodPut, path(p.ID), e.tokA,
 		map[string]any{"name": "Backyard art & styling", jEntityIDs: []uuid.UUID{house, garage}})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	assert.ElementsMatch(t, []uuid.UUID{house, garage}, decodeInto[xapi.ProjectDTO](t, rec).EntityIDs)
+	assert.ElementsMatch(t, []uuid.UUID{house, garage}, decodeBody[xapi.ProjectDTO](t, rec).EntityIDs)
 
 	rec = e.do(http.MethodPut, path(p.ID), e.tokA,
 		map[string]any{"name": "Backyard art & styling", jEntityIDs: []uuid.UUID{}})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	assert.Empty(t, decodeInto[xapi.ProjectDTO](t, rec).EntityIDs)
+	assert.Empty(t, decodeBody[xapi.ProjectDTO](t, rec).EntityIDs)
 	assert.Empty(t, e.getProject(e.tokA, p.ID).EntityIDs)
 
 	// Create with an empty list or without the field links nothing.

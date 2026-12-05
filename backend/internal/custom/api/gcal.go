@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 
@@ -17,11 +16,13 @@ import (
 )
 
 // mountGcal registers the Google Calendar routes. Everything is behind userMW except the
-// OAuth callback: it is a browser redirect from Google with no Bearer token, so it is
+// OAuth callback. Connecting, changing settings and disconnecting are owner-only (the group's
+// shared calendar and Google account are the owner's call); any member can read the status
+// and press "Sync now". The callback is a browser redirect from Google with no Bearer token, so it is
 // authenticated by the signed, expiring state value instead.
 func mountGcal(r chi.Router, chain *errchain.ErrChain, userMW []errchain.Middleware, d Deps) {
 	svc := gcal.New(d.Ent, d.Config, d.Gcal)
-	h := &gcalHandlers{svc: svc, baseURL: d.Config.PublicBaseURL, rec: d.GcalReconciler}
+	h := &gcalHandlers{svc: svc, baseURL: d.Config.PublicBaseURL, rec: d.GcalReconciler, groups: d.Groups}
 
 	r.Get("/gcal/status", chain.ToHandlerFunc(h.status, userMW...))
 	r.Post("/gcal/connect", chain.ToHandlerFunc(h.connect, userMW...))
@@ -36,6 +37,24 @@ type gcalHandlers struct {
 	svc     *gcal.Service
 	baseURL string
 	rec     *gcal.Reconciler
+	groups  Groups
+}
+
+// statusResponse is the settings page's view: the connection status plus whether the caller
+// may change it (connect, calendar and options, disconnect are owner-only, like the ICS feed).
+type statusResponse struct {
+	gcal.Status
+	CanManage bool `json:"can_manage"`
+}
+
+func (h *gcalHandlers) statusFor(r *http.Request) (statusResponse, error) {
+	auth := services.NewContext(r.Context())
+	st, err := h.svc.Status(r.Context(), auth.GID)
+	if err != nil {
+		return statusResponse{}, err
+	}
+	owner, err := isOwner(r, h.groups)
+	return statusResponse{Status: st, CanManage: owner}, err
 }
 
 // syncResponse is returned by "Sync now": what changed, plus the refreshed status (last sync
@@ -43,9 +62,9 @@ type gcalHandlers struct {
 // same body comes back with a 5xx status and Error set, so the page can still show what was
 // done alongside what went wrong.
 type syncResponse struct {
-	Result gcal.Result `json:"result"`
-	Status gcal.Status `json:"status"`
-	Error  string      `json:"error,omitempty"`
+	Result gcal.Result    `json:"result"`
+	Status statusResponse `json:"status"`
+	Error  string         `json:"error,omitempty"`
 }
 
 func (h *gcalHandlers) sync(w http.ResponseWriter, r *http.Request) error {
@@ -56,9 +75,9 @@ func (h *gcalHandlers) sync(w http.ResponseWriter, r *http.Request) error {
 	res, syncErr := h.rec.Reconcile(r.Context(), auth.GID)
 	if syncErr != nil && !isPartialSyncError(syncErr) {
 		// Nothing was attempted (not connected, broken, not configured, no calendar).
-		return gcalError(syncErr)
+		return mapErr(syncErr)
 	}
-	st, err := h.svc.Status(r.Context(), auth.GID)
+	st, err := h.statusFor(r)
 	if err != nil {
 		return err
 	}
@@ -91,8 +110,7 @@ func isPartialSyncError(err error) bool {
 }
 
 func (h *gcalHandlers) status(w http.ResponseWriter, r *http.Request) error {
-	auth := services.NewContext(r.Context())
-	st, err := h.svc.Status(r.Context(), auth.GID)
+	st, err := h.statusFor(r)
 	if err != nil {
 		return err
 	}
@@ -100,19 +118,25 @@ func (h *gcalHandlers) status(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *gcalHandlers) connect(w http.ResponseWriter, r *http.Request) error {
+	if err := requireOwner(r, h.groups, "connect Google Calendar"); err != nil {
+		return err
+	}
 	auth := services.NewContext(r.Context())
 	u, err := h.svc.ConnectURL(auth.UID, auth.GID)
 	if err != nil {
-		return gcalError(err)
+		return mapErr(err)
 	}
 	return server.JSON(w, http.StatusOK, map[string]string{"url": u})
 }
 
 func (h *gcalHandlers) calendars(w http.ResponseWriter, r *http.Request) error {
+	if err := requireOwner(r, h.groups, "choose the calendar"); err != nil {
+		return err
+	}
 	auth := services.NewContext(r.Context())
 	cals, err := h.svc.Calendars(r.Context(), auth.GID)
 	if err != nil {
-		return gcalError(err)
+		return mapErr(err)
 	}
 	if cals == nil {
 		cals = []gcal.Calendar{}
@@ -121,16 +145,21 @@ func (h *gcalHandlers) calendars(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *gcalHandlers) settings(w http.ResponseWriter, r *http.Request) error {
+	if err := requireOwner(r, h.groups, "change calendar settings"); err != nil {
+		return err
+	}
 	auth := services.NewContext(r.Context())
-	var in gcal.SettingsInput
-	if err := server.Decode(r, &in); err != nil {
-		return validate.NewRequestError(errors.New("invalid request body"), http.StatusBadRequest)
+	in, err := decode[gcal.SettingsInput](r, false)
+	if err != nil {
+		return err
 	}
 	if err := h.svc.UpdateSettings(r.Context(), auth.GID, in); err != nil {
-		return gcalError(err)
+		return mapErr(err)
 	}
-	h.rec.Enqueue(auth.GID) // options (steps, completed, reminders, calendar) change the desired set
-	st, err := h.svc.Status(r.Context(), auth.GID)
+	if h.rec != nil {
+		h.rec.Enqueue(auth.GID) // options (steps, completed, reminders, calendar) change the desired set
+	}
+	st, err := h.statusFor(r)
 	if err != nil {
 		return err
 	}
@@ -138,18 +167,19 @@ func (h *gcalHandlers) settings(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *gcalHandlers) disconnect(w http.ResponseWriter, r *http.Request) error {
-	auth := services.NewContext(r.Context())
-	var in struct {
-		RemoveEvents bool `json:"remove_events"`
+	if err := requireOwner(r, h.groups, "disconnect Google Calendar"); err != nil {
+		return err
 	}
-	if r.ContentLength != 0 {
-		if err := server.Decode(r, &in); err != nil && !errors.Is(err, io.EOF) {
-			return validate.NewRequestError(errors.New("invalid request body"), http.StatusBadRequest)
-		}
+	auth := services.NewContext(r.Context())
+	in, err := decode[struct {
+		RemoveEvents bool `json:"remove_events"`
+	}](r, true)
+	if err != nil {
+		return err
 	}
 	res, err := h.svc.Disconnect(r.Context(), auth.GID, in.RemoveEvents)
 	if err != nil {
-		return gcalError(err)
+		return mapErr(err)
 	}
 	return server.JSON(w, http.StatusOK, res)
 }
@@ -184,26 +214,4 @@ func (h *gcalHandlers) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back("connected", "1")
-}
-
-// gcalError maps service errors onto HTTP statuses.
-func gcalError(err error) error {
-	var nc *gcal.NotConfiguredError
-	switch {
-	case errors.As(err, &nc):
-		return validate.NewRequestError(err, http.StatusConflict)
-	case errors.Is(err, gcal.ErrNotConnected):
-		return validate.NewRequestError(errors.New("google calendar is not connected"), http.StatusNotFound)
-	case errors.Is(err, gcal.ErrBroken):
-		return validate.NewRequestError(errors.New("google connection is broken, reconnect Google Calendar"), http.StatusConflict)
-	case errors.Is(err, gcal.ErrInvalidSetting):
-		return validate.NewRequestError(err, http.StatusBadRequest)
-	case errors.Is(err, gcal.ErrCalendarNotSet):
-		return validate.NewRequestError(errors.New("choose a calendar first"), http.StatusConflict)
-	}
-	var ae *gcal.APIError
-	if errors.As(err, &ae) {
-		return validate.NewRequestError(errors.New("google calendar request failed"), http.StatusBadGateway)
-	}
-	return err
 }
