@@ -87,7 +87,7 @@ export default defineNuxtConfig({
       name: "Homebox",
       short_name: "Homebox",
       description: "Home Inventory App",
-      theme_color: "#5b7f67",
+      theme_color: "#9b3f30",
       start_url: "/home",
       icons: [
         {

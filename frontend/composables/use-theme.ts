@@ -81,4 +81,6 @@ export const themes = [
   "theme-night",
   "theme-coffee",
   "theme-winter",
+  "theme-gibson",
+  "theme-gibson-night",
 ];

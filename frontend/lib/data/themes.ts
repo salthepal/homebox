@@ -28,7 +28,9 @@ export type DaisyTheme =
   | "lemonade"
   | "night"
   | "coffee"
-  | "winter";
+  | "winter"
+  | "gibson"
+  | "gibson-night";
 
 export type ThemeOption = {
   label: string;
@@ -36,6 +38,15 @@ export type ThemeOption = {
 };
 
 export const themes: ThemeOption[] = [
+  // The house themes (layers/custom/assets/css/x-theme-gibson.css); also set by the Day/Night switch on Home.
+  {
+    label: "Gibson",
+    value: "gibson",
+  },
+  {
+    label: "Gibson Night",
+    value: "gibson-night",
+  },
   {
     label: "Homebox",
     value: "homebox",
@@ -168,4 +179,5 @@ export const darkThemes: DaisyTheme[] = [
   "business",
   "night",
   "coffee",
+  "gibson-night",
 ];

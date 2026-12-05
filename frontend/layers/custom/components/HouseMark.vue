@@ -2,7 +2,7 @@
   // The house as a logo mark: a filled silhouette of the front (spire, dormer, hipped roof, chimney,
   // cornice, porch roof, steps) with lit windows, on the same grid as GibsonFacade.vue so the two
   // match. The body takes `currentColor`; the windows take the gaslight color under the Gibson
-  // themes and the theme's primary otherwise. It replaces upstream's box logo (see nuxt.config.ts).
+  // themes and the theme's primary otherwise. It is the app logo (components/App/Logo.vue, HeaderText.vue).
   withDefaults(defineProps<{ label?: string }>(), { label: "Homebox" });
 
   const L = 136; // left column: bay and front window
