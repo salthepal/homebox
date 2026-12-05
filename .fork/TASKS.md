@@ -404,3 +404,9 @@ Frontend only (upstream items/locations API + existing custom API, no new route 
   reload; Off restores the earlier theme; the collection switcher stays readable in the dark light-theme sidebar.
 - Known: upstream's date picker and invite dialog pick dark mode from upstream's `darkThemes` list, so under Gibson Night
   they render light. Fixing that needs a seam in `lib/data/themes.ts`; not done.
+
+### [x] X11 · Fork README
+`.github/README.md` is the repo's landing page (GitHub shows it before the root `README.md`, which stays upstream's, so
+no upstream edit and no rebase conflict); it is added to the seam guard's owned paths and PLAN §3. `.fork/README.md` is
+condensed into the detailed reference (features, settings, deploying, layout, limits); the API listing moved to `API.md`.
+(Shipped on the Phase H branch, which is the only branch this harness can push.)
