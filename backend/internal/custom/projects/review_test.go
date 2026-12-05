@@ -27,6 +27,7 @@ type fakeAdapters struct {
 	created int32
 	entries map[uuid.UUID]struct{}
 	failNew error
+	last    upstream.MaintenanceInput
 }
 
 func (f *fakeAdapters) Names(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]string, error) {
@@ -41,7 +42,7 @@ func (f *fakeAdapters) ExistInGroup(_ context.Context, _ uuid.UUID, ids []uuid.U
 	return out, nil
 }
 
-func (f *fakeAdapters) CreateCompleted(_ context.Context, _, _ uuid.UUID, _ upstream.MaintenanceInput) (uuid.UUID, error) {
+func (f *fakeAdapters) CreateCompleted(_ context.Context, _, _ uuid.UUID, in upstream.MaintenanceInput) (uuid.UUID, error) {
 	if f.failNew != nil {
 		return uuid.Nil, f.failNew
 	}
@@ -49,6 +50,7 @@ func (f *fakeAdapters) CreateCompleted(_ context.Context, _, _ uuid.UUID, _ upst
 	id := uuid.New()
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.last = in
 	if f.entries == nil {
 		f.entries = map[uuid.UUID]struct{}{}
 	}

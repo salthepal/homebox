@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -73,7 +72,6 @@ type Reconciler struct {
 	opt       ReconcilerOptions
 
 	queue chan uuid.UUID
-	locks sync.Map // uuid.UUID -> *sync.Mutex
 }
 
 // NewReconciler builds a reconciler over the given source providers.
@@ -85,12 +83,6 @@ func NewReconciler(svc *Service, opt ReconcilerOptions, providers ...SourceProvi
 		opt.Now = time.Now
 	}
 	return &Reconciler{svc: svc, providers: providers, opt: opt, queue: make(chan uuid.UUID, 256)}
-}
-
-func (r *Reconciler) lock(gid uuid.UUID) *sync.Mutex {
-	m, _ := r.locks.LoadOrStore(gid, &sync.Mutex{})
-	mu, _ := m.(*sync.Mutex)
-	return mu
 }
 
 type linkKey struct {
@@ -108,7 +100,7 @@ type linkKey struct {
 // ErrBroken (token dead, connection flagged), or ErrCalendarNotSet. The outcome is recorded
 // on the connection (last sync / last error) for the settings page.
 func (r *Reconciler) Reconcile(ctx context.Context, gid uuid.UUID) (res Result, err error) {
-	mu := r.lock(gid)
+	mu := groupLock(gid) // shared with calendar switch, disconnect and reconnect (lock.go)
 	mu.Lock()
 	defer mu.Unlock()
 

@@ -186,11 +186,19 @@ func (s *Store) RecordSync(ctx context.Context, gid uuid.UUID, at time.Time, err
 // DeleteConnection removes the connection and all of the group's links. It never touches
 // Google.
 func (s *Store) DeleteConnection(ctx context.Context, gid uuid.UUID) error {
-	if _, err := s.ent.XGcalLink.Delete().Where(xgcallink.GroupID(gid)).Exec(ctx); err != nil {
+	tx, err := s.ent.Tx(ctx)
+	if err != nil {
 		return err
 	}
-	_, err := s.ent.XGcalConnection.Delete().Where(xgcalconnection.ID(gid)).Exec(ctx)
-	return err
+	if _, err := tx.XGcalLink.Delete().Where(xgcallink.GroupID(gid)).Exec(ctx); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if _, err := tx.XGcalConnection.Delete().Where(xgcalconnection.ID(gid)).Exec(ctx); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 // ListConnections returns every group's connection (for the periodic reconciler).

@@ -3,6 +3,7 @@ package projects
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"strings"
 )
 
@@ -17,7 +18,35 @@ const (
 	maxTextLen = 255
 	// maxMoney is the exclusive upper bound: NUMERIC(14,2) holds 12 integer digits.
 	maxMoney = 1e12
+	// maxLongText caps free text (project description, step notes). The 1 MiB body limit was
+	// the only bound before, and notes are copied into calendar event descriptions.
+	maxLongText = 64 << 10
+	// maxURLLen caps a step's link.
+	maxURLLen = 2048
 )
+
+func checkLongText(field, v string) error {
+	if len(v) > maxLongText {
+		return fmt.Errorf("%w: %s must be at most %d bytes", ErrInvalid, field, maxLongText)
+	}
+	return nil
+}
+
+// checkURL accepts only absolute http(s) links: the URL is rendered as a link in the UI and
+// copied into calendar events, so javascript: and other schemes are refused.
+func checkURL(v *string) error {
+	if v == nil {
+		return nil
+	}
+	if len(*v) > maxURLLen {
+		return fmt.Errorf("%w: url must be at most %d bytes", ErrInvalid, maxURLLen)
+	}
+	u, err := url.Parse(strings.TrimSpace(*v))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("%w: url must be an http(s) link", ErrInvalid)
+	}
+	return nil
+}
 
 // checkText validates an already-trimmed required text field against maxTextLen bytes.
 func checkText(field, v string) error {
@@ -75,6 +104,9 @@ func validateProjectInput(in ProjectInput) error {
 	if in.Status != "" && !validProjectStatus(in.Status) {
 		return fmt.Errorf("%w: status %q", ErrInvalid, in.Status)
 	}
+	if err := checkLongText("description", in.Description); err != nil {
+		return err
+	}
 	return ValidateMoney("budget", in.Budget)
 }
 
@@ -84,6 +116,12 @@ func validateStep(in StepInput) error {
 	}
 	if in.Status != "" && !validStepStatus(in.Status) {
 		return fmt.Errorf("%w: step status %q", ErrInvalid, in.Status)
+	}
+	if err := checkLongText("notes", in.Notes); err != nil {
+		return err
+	}
+	if err := checkURL(in.URL); err != nil {
+		return err
 	}
 	if err := ValidateMoney("est_cost", in.EstCost); err != nil {
 		return err

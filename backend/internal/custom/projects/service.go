@@ -43,7 +43,15 @@ type Service struct {
 	maint  Maintenance
 	now    func() time.Time
 	notify Notifier
+	groups GroupsExist
 }
+
+// GroupsExist reports which of ids are groups that still exist upstream.
+type GroupsExist func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error)
+
+// SetGroupsExist lets the orphan sweep remove the projects of deleted groups. Call it during
+// startup; without it, those projects are kept.
+func (s *Service) SetGroupsExist(f GroupsExist) { s.groups = f }
 
 // SetNotifier registers who hears about project and step writes. Call it during startup,
 // before the service is used concurrently.
@@ -317,6 +325,9 @@ func (s *Service) ReorderSteps(ctx context.Context, gid, pid uuid.UUID, order []
 type CompleteInput struct {
 	ActualCost       *float64
 	LogAsMaintenance *bool
+	// Date is the day the work was done, in the user's calendar (date only). Nil means today
+	// on the server's clock, which can be a day off for the user's time zone.
+	Date *time.Time
 }
 
 // CompleteStep marks a step done. It first claims the step atomically (status done,
@@ -353,6 +364,14 @@ func (s *Service) CompleteStep(ctx context.Context, gid, pid, sid uuid.UUID, in 
 		return Step{}, fmt.Errorf("%w: step has no item to log maintenance on", ErrInvalid)
 	}
 	now := s.now()
+	day := now
+	if in.Date != nil {
+		// Allow up to a day ahead of the server clock (time zones east of it), not later.
+		if in.Date.After(now.Add(36 * time.Hour)) {
+			return Step{}, fmt.Errorf("%w: date must not be in the future", ErrInvalid)
+		}
+		day = *in.Date
+	}
 	prev, err := s.repo.ClaimStep(ctx, gid, pid, sid, StepCompletion{ActualCost: cost, LogAsMaintenance: logIt, At: now})
 	if err != nil {
 		return Step{}, err
@@ -373,7 +392,7 @@ func (s *Service) CompleteStep(ctx context.Context, gid, pid, sid uuid.UUID, in 
 		c = *cost
 	}
 	mid, err := s.maint.CreateCompleted(ctx, gid, *step.EntityID, upstream.MaintenanceInput{
-		Name: step.Title, Description: desc, Cost: c, Date: now,
+		Name: step.Title, Description: desc, Cost: c, Date: day,
 	})
 	if err != nil {
 		s.release(gid, pid, sid, prev)
@@ -410,6 +429,9 @@ func (s *Service) release(gid, pid, sid uuid.UUID, prev Step) {
 // step items for deleted items, and step maintenance IDs for deleted entries. Upstream
 // deletes bypass us and we hold no foreign keys (R4), so this runs daily.
 func (s *Service) SweepOrphans(ctx context.Context) error {
+	if err := s.sweepGroups(ctx); err != nil {
+		return err
+	}
 	refs, err := s.repo.ReferencedIDs(ctx)
 	if err != nil {
 		return err
@@ -453,6 +475,32 @@ func (s *Service) SweepOrphans(ctx context.Context) error {
 				log.Info().Str("group", gid.String()).Int64("rows", n).Msg("projects: cleared deleted maintenance references")
 			}
 		}
+	}
+	return nil
+}
+
+// sweepGroups deletes the projects of groups that no longer exist upstream.
+func (s *Service) sweepGroups(ctx context.Context) error {
+	if s.groups == nil {
+		return nil
+	}
+	gids, err := s.repo.GroupIDs(ctx)
+	if err != nil || len(gids) == 0 {
+		return err
+	}
+	alive, err := s.groups(ctx, gids)
+	if err != nil {
+		return err
+	}
+	for _, gid := range gids {
+		if _, ok := alive[gid]; ok {
+			continue
+		}
+		n, err := s.repo.DeleteGroup(ctx, gid)
+		if err != nil {
+			return err
+		}
+		log.Info().Str("group_id", gid.String()).Int64("projects", n).Msg("projects: removed projects of a deleted group")
 	}
 	return nil
 }
