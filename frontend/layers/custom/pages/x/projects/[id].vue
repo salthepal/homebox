@@ -3,19 +3,8 @@
   import BaseContainer from "@/components/Base/Container.vue";
   import { Badge } from "@/components/ui/badge";
   import { Button } from "@/components/ui/button";
-  import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-  } from "@/components/ui/alert-dialog";
   import { Progress } from "@/components/ui/progress";
   import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-  import { toast } from "@/components/ui/sonner";
   import MdiArrowDown from "~icons/mdi/arrow-down";
   import MdiArrowLeft from "~icons/mdi/arrow-left";
   import MdiArrowUp from "~icons/mdi/arrow-up";
@@ -37,8 +26,7 @@
   import {
     PROJECT_STATUSES,
     STEP_STATUSES,
-    formatDate,
-    formatTimestamp,
+    isStepFinished,
     safeHttpUrl,
     projectCosts,
     projectProgress,
@@ -46,6 +34,8 @@
   } from "../../../lib/projects";
   import { useItemNames } from "../../../composables/useItemNames";
   import { useMoney } from "../../../composables/useMoney";
+  import { useAction } from "../../../composables/useAction";
+  import { fmtDay, fmtInstant } from "../../../composables/useDates";
   import ItemPicker from "../../../components/ItemPicker.vue";
   import ProjectFormDialog from "../../../components/ProjectFormDialog.vue";
   import StepCompleteDialog from "../../../components/StepCompleteDialog.vue";
@@ -57,6 +47,8 @@
   const router = useRouter();
   const { resolve, seed, nameOf } = useItemNames();
   const formatMoney = useMoney();
+  const confirm = useConfirm();
+  const { busy, run: action } = useAction();
 
   definePageMeta({
     middleware: ["auth"],
@@ -67,14 +59,19 @@
   const project = ref<XProject | null>(null);
   const notFound = ref(false);
   const loadFailed = ref(false);
-  const busy = ref(false);
 
   useHead({
     title: computed(() => "HomeBox | " + (project.value?.name ?? t("x.projects.title"))),
   });
 
   async function load() {
-    const resp = await api.getProject(projectId.value);
+    let resp;
+    try {
+      resp = await api.getProject(projectId.value);
+    } catch {
+      loadFailed.value = true;
+      return;
+    }
     if (resp.error) {
       // Only a 404 means the project is gone; anything else is a recoverable load error and
       // keeps whatever is already on screen.
@@ -112,22 +109,12 @@
     };
   }
 
-  // Runs an API call, reloads on success, toasts on failure.
+  // Runs an API call through useAction (busy flag, toasts), then reloads either way so the page
+  // shows the server's state.
   async function run(fn: () => Promise<{ error: boolean }>, successMsg?: string): Promise<boolean> {
-    busy.value = true;
-    try {
-      const resp = await fn();
-      if (resp.error) {
-        toast.error(t("x.projects.toast.failed"));
-        await load();
-        return false;
-      }
-      if (successMsg) toast.success(successMsg);
-      await load();
-      return true;
-    } finally {
-      busy.value = false;
-    }
+    const ok = (await action(fn, { success: successMsg, failed: t("x.projects.toast.failed") })) !== null;
+    await load();
+    return ok;
   }
 
   // ---- project ----
@@ -147,17 +134,13 @@
     await setStatus("done");
   }
 
-  const showDelete = ref(false);
   async function deleteProject() {
-    busy.value = true;
-    const resp = await api.deleteProject(projectId.value);
-    busy.value = false;
-    if (resp.error) {
-      toast.error(t("x.projects.toast.failed"));
-      return;
-    }
-    toast.success(t("x.projects.toast.deleted"));
-    await router.push("/x/projects");
+    if (!(await confirm.open(t("x.projects.detail.delete_prompt"))).data) return;
+    const ok = await action(() => api.deleteProject(projectId.value), {
+      success: t("x.projects.toast.deleted"),
+      failed: t("x.projects.toast.failed"),
+    });
+    if (ok) await router.push("/x/projects");
   }
 
   // ---- linked items ----
@@ -194,6 +177,7 @@
   }
 
   async function deleteStep(s: XProjectStep) {
+    if (!(await confirm.open(t("x.projects.steps.delete_prompt", { title: s.title }))).data) return;
     await run(() => api.deleteStep(projectId.value, s.id));
   }
 
@@ -287,7 +271,14 @@
               <Button variant="outline" size="sm" @click="showEdit = true">
                 <MdiPencil /> {{ t("x.projects.edit") }}
               </Button>
-              <Button variant="outline" size="sm" class="text-destructive" @click="showDelete = true">
+              <Button
+                variant="outline"
+                size="sm"
+                class="text-destructive"
+                :disabled="busy"
+                data-testid="x-project-delete"
+                @click="deleteProject"
+              >
                 <MdiDelete /> {{ t("x.projects.detail.delete") }}
               </Button>
             </div>
@@ -305,23 +296,23 @@
             <Badge v-if="project.priority > 0" variant="outline">{{
               t(`x.projects.priority.${project.priority}`)
             }}</Badge>
-            <span v-if="project.target_date" class="text-muted-foreground">
-              {{ t("x.projects.card.target", { date: formatDate(project.target_date) }) }}
-            </span>
-            <span v-if="project.started_at" class="text-muted-foreground">
-              {{ t("x.projects.detail.started", { date: formatTimestamp(project.started_at) }) }}
-            </span>
-            <span v-if="project.completed_at" class="text-muted-foreground">
-              {{ t("x.projects.detail.completed", { date: formatTimestamp(project.completed_at) }) }}
-            </span>
+            <span v-if="project.target_date" class="text-muted-foreground">{{
+              t("x.projects.card.target", { date: fmtDay(project.target_date) })
+            }}</span>
+            <span v-if="project.started_at" class="text-muted-foreground">{{
+              t("x.projects.detail.started", { date: fmtInstant(project.started_at) })
+            }}</span>
+            <span v-if="project.completed_at" class="text-muted-foreground">{{
+              t("x.projects.detail.completed", { date: fmtInstant(project.completed_at) })
+            }}</span>
           </div>
 
           <div v-if="progress && costs" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="flex flex-col gap-1 rounded-lg border p-3">
-              <Progress :model-value="progress.percent" />
-              <span class="text-sm" data-testid="x-project-progress">
-                {{ t("x.projects.card.progress", { done: progress.done, total: progress.total }) }}
-              </span>
+              <Progress :model-value="progress.percent" :aria-label="t('x.projects.progress_label')" />
+              <span class="text-sm" data-testid="x-project-progress">{{
+                t("x.projects.card.progress", { done: progress.done, total: progress.total })
+              }}</span>
             </div>
             <div class="grid grid-cols-3 gap-2 rounded-lg border p-3 text-sm">
               <div>
@@ -410,7 +401,7 @@
               v-for="(s, i) in project.steps"
               :key="s.id"
               class="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-start"
-              :class="s.status === 'done' || s.status === 'skipped' ? 'bg-muted/40' : ''"
+              :class="isStepFinished(s) ? 'bg-muted/40' : ''"
               data-testid="x-step"
             >
               <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -418,14 +409,13 @@
                   <span class="mt-0.5 w-5 shrink-0 text-xs text-muted-foreground">{{ i + 1 }}.</span>
                   <span
                     class="break-words font-medium"
-                    :class="s.status === 'done' || s.status === 'skipped' ? 'text-muted-foreground line-through' : ''"
+                    :class="isStepFinished(s) ? 'text-muted-foreground line-through' : ''"
+                    >{{ s.title }}</span
                   >
-                    {{ s.title }}
-                  </span>
                 </div>
                 <p v-if="s.notes" class="whitespace-pre-line pl-7 text-sm text-muted-foreground">{{ s.notes }}</p>
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pl-7 text-xs text-muted-foreground">
-                  <span v-if="s.due_date">{{ t("x.projects.steps.due", { date: formatDate(s.due_date) }) }}</span>
+                  <span v-if="s.due_date">{{ t("x.projects.steps.due", { date: fmtDay(s.due_date) }) }}</span>
                   <span v-if="s.est_cost !== null">{{
                     t("x.projects.steps.est", { cost: formatMoney(s.est_cost) })
                   }}</span>
@@ -504,6 +494,7 @@
                   class="size-8 text-destructive"
                   :disabled="busy"
                   :aria-label="t('x.projects.steps.delete')"
+                  data-testid="x-step-delete"
                   @click="deleteStep(s)"
                 >
                   <MdiDelete />
@@ -518,20 +509,5 @@
     <ProjectFormDialog v-model:open="showEdit" :project="project" :saving="busy" @submit="saveProject" />
     <StepFormDialog v-model:open="showStepForm" :step="editingStep" :saving="busy" @submit="saveStep" />
     <StepCompleteDialog v-model:open="showComplete" :step="completing" :saving="busy" @submit="confirmComplete" />
-
-    <AlertDialog v-model:open="showDelete">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{{ t("x.projects.detail.delete_title") }}</AlertDialogTitle>
-          <AlertDialogDescription>{{ t("x.projects.detail.delete_body") }}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{{ t("x.projects.form.cancel") }}</AlertDialogCancel>
-          <AlertDialogAction data-testid="x-delete-confirm" @click="deleteProject">
-            {{ t("x.projects.detail.delete_confirm") }}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   </div>
 </template>

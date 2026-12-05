@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { XProject } from "./api/client";
-import { formatMoney, formatTimestamp, projectProgress, safeHttpUrl, shouldPromptDone } from "./projects";
-
-type Steps = Pick<XProject, "steps">["steps"];
-const steps = (...status: string[]) => status.map(s => ({ status: s })) as unknown as Steps;
+import { formatMoney, localDay, projectCosts, projectProgress, safeHttpUrl, shouldPromptDone } from "./projects";
 
 describe("safeHttpUrl", () => {
   test("allows http and https", () => {
@@ -31,26 +28,36 @@ describe("safeHttpUrl", () => {
 });
 
 describe("projectProgress", () => {
-  test("counts skipped steps as finished, like shouldPromptDone", () => {
-    const p = { steps: steps("done", "skipped") };
-    expect(projectProgress(p)).toEqual({ done: 2, total: 2, percent: 100 });
-    expect(shouldPromptDone({ ...p, status: "in_progress" })).toBe(true);
-  });
-
-  test("open steps are not counted", () => {
-    expect(projectProgress({ steps: steps("done", "todo", "doing", "blocked") })).toEqual({
-      done: 1,
-      total: 4,
-      percent: 25,
-    });
+  test("uses the server's counts", () => {
+    expect(projectProgress({ progress: { done: 1, total: 4 } })).toEqual({ done: 1, total: 4, percent: 25 });
+    expect(projectProgress({ progress: { done: 2, total: 3 } }).percent).toBe(67);
   });
 
   test("empty project", () => {
-    expect(projectProgress({ steps: [] })).toEqual({
-      done: 0,
-      total: 0,
-      percent: 0,
-    });
+    expect(projectProgress({ progress: { done: 0, total: 0 } })).toEqual({ done: 0, total: 0, percent: 0 });
+  });
+});
+
+describe("projectCosts", () => {
+  const p = (actual: number, budget: number | null) =>
+    ({ est_cost_total: 10, actual_cost_total: actual, budget }) as Pick<
+      XProject,
+      "est_cost_total" | "actual_cost_total" | "budget"
+    >;
+  test("over budget only when actual exceeds a set budget", () => {
+    expect(projectCosts(p(12, 10)).overBudget).toBe(true);
+    expect(projectCosts(p(10, 10)).overBudget).toBe(false);
+    expect(projectCosts(p(1e6, null)).overBudget).toBe(false);
+    expect(projectCosts(p(5, 10))).toEqual({ estimated: 10, actual: 5, budget: 10, overBudget: false });
+  });
+});
+
+describe("shouldPromptDone", () => {
+  test("only for open projects whose steps are all finished", () => {
+    expect(shouldPromptDone({ all_steps_complete: true, status: "in_progress" })).toBe(true);
+    expect(shouldPromptDone({ all_steps_complete: true, status: "done" })).toBe(false);
+    expect(shouldPromptDone({ all_steps_complete: true, status: "cancelled" })).toBe(false);
+    expect(shouldPromptDone({ all_steps_complete: false, status: "planning" })).toBe(false);
   });
 });
 
@@ -63,15 +70,9 @@ describe("formatMoney", () => {
   });
 });
 
-describe("formatTimestamp", () => {
-  test("parses RFC3339 instants instead of truncating to the UTC date", () => {
-    const iso = "2026-11-28T00:30:00Z";
-    expect(formatTimestamp(iso)).toBe(new Date(iso).toLocaleDateString());
-  });
-
-  test("empty, zero and invalid values", () => {
-    expect(formatTimestamp(null)).toBe("");
-    expect(formatTimestamp("0001-01-01T00:00:00Z")).toBe("");
-    expect(formatTimestamp("garbage")).toBe("");
+describe("localDay", () => {
+  test("uses local date parts, zero-padded", () => {
+    expect(localDay(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+    expect(localDay(new Date(2026, 11, 31, 0, 1))).toBe("2026-12-31");
   });
 });

@@ -3,12 +3,20 @@
   import { useI18n } from "vue-i18n";
   import { Input } from "@/components/ui/input";
 
-  const props = defineProps<{ exclude?: string[]; placeholder?: string; disabled?: boolean }>();
-  const emit = defineEmits<{ (e: "pick", item: { id: string; name: string }): void }>();
+  const props = defineProps<{
+    exclude?: string[];
+    placeholder?: string;
+    disabled?: boolean;
+    inputId?: string;
+  }>();
+  const emit = defineEmits<{
+    (e: "pick", item: { id: string; name: string }): void;
+  }>();
 
   const { t } = useI18n();
   const api = useUserApi();
 
+  const listId = useId();
   const query = ref("");
   const results = ref<Array<{ id: string; name: string }>>([]);
   const searched = ref(false);
@@ -42,6 +50,21 @@
   });
   onBeforeUnmount(() => clearTimeout(timer));
 
+  const open = computed(() => results.value.length > 0 || searched.value);
+
+  function close() {
+    query.value = "";
+  }
+
+  // ArrowDown from the input moves into the results; ArrowUp/Down move between them.
+  function focusOption(from: EventTarget | null, delta: number) {
+    const list = document.getElementById(listId);
+    if (!list) return;
+    const buttons = [...list.querySelectorAll<HTMLButtonElement>("button")];
+    const i = buttons.indexOf(from as HTMLButtonElement);
+    buttons[Math.max(0, Math.min(buttons.length - 1, i + delta))]?.focus();
+  }
+
   function pick(item: { id: string; name: string }) {
     emit("pick", item);
     query.value = "";
@@ -53,13 +76,25 @@
 <template>
   <div class="relative">
     <Input
+      :id="inputId"
       v-model="query"
       :placeholder="placeholder ?? t('x.projects.items.search')"
+      :aria-label="inputId ? undefined : (placeholder ?? t('x.projects.items.search'))"
       :disabled="disabled"
+      role="combobox"
+      aria-autocomplete="list"
+      :aria-expanded="open"
+      :aria-controls="listId"
+      autocomplete="off"
       data-testid="x-item-search"
+      @keydown.down.prevent="focusOption(null, 0)"
+      @keydown.esc="close"
     />
     <ul
-      v-if="results.length || searched"
+      v-if="open"
+      :id="listId"
+      :aria-label="t('x.projects.items.results')"
+      aria-live="polite"
       class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
     >
       <li v-if="!results.length" class="px-2 py-1.5 text-sm text-muted-foreground">
@@ -68,8 +103,11 @@
       <li v-for="item in results" :key="item.id">
         <button
           type="button"
-          class="w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+          class="w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:outline-none"
           @click="pick(item)"
+          @keydown.down.prevent="focusOption($event.target, 1)"
+          @keydown.up.prevent="focusOption($event.target, -1)"
+          @keydown.esc="close"
         >
           {{ item.name }}
         </button>

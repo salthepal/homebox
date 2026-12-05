@@ -2,12 +2,6 @@
 // are not in upstream's swagger, so frontend/lib/api/types is never regenerated (R7).
 import { BaseAPI, route } from "~~/lib/api/base";
 
-export type XPing = {
-  ok: boolean;
-  group_id: string;
-  schema: string;
-};
-
 // ---- Google Calendar types (G1) ----
 export type XGcalStatus = {
   enabled: boolean;
@@ -23,14 +17,11 @@ export type XGcalStatus = {
   reminder_minutes: number;
   last_sync_at: string | null;
   last_error: string;
+  /** True when the caller owns the group: only owners connect, configure and disconnect. */
+  can_manage: boolean;
 };
 
-export type XGcalCalendar = {
-  id: string;
-  summary: string;
-  accessRole: string;
-  primary?: boolean;
-};
+export type XGcalCalendar = { id: string; summary: string; accessRole: string; primary?: boolean };
 
 export type XGcalSettings = {
   calendar_id?: string;
@@ -39,25 +30,25 @@ export type XGcalSettings = {
   reminder_minutes?: number;
 };
 
-export type XGcalDisconnectResult = {
-  removed_events: number;
-  remove_skipped: boolean;
-};
+export type XGcalDisconnectResult = { removed_events: number; remove_skipped: boolean };
 
 // ---- Google Calendar sync (G2) ----
-export type XGcalSyncResult = {
-  result: { inserted: number; patched: number; deleted: number; relinked: number; unchanged: number };
-  status: XGcalStatus;
-  /** Set (with a 5xx status) when some entries synced and others failed. */
-  error?: string;
+export type XGcalSyncCounts = {
+  inserted: number;
+  patched: number;
+  deleted: number;
+  relinked: number;
+  unchanged: number;
 };
 
+/**
+ * On success `result` and `status` are set. On a partial failure (5xx) all three are set; when
+ * the sync can't start (404/409) only `error` is.
+ */
+export type XGcalSyncResult = { result?: XGcalSyncCounts; status?: XGcalStatus; error?: string };
+
 // ---- ICS feed (G4) ----
-export type XIcsStatus = {
-  exists: boolean;
-  created_at: string | null;
-  rotated_at: string | null;
-};
+export type XIcsStatus = { exists: boolean; created_at: string | null; rotated_at: string | null };
 
 /** Returned once when a feed token is created or rotated; `url` contains the secret token. */
 export type XIcsIssued = XIcsStatus & { url: string };
@@ -136,14 +127,12 @@ export type XStepInput = {
 export type XCompleteStepInput = {
   actual_cost?: number | null;
   log_as_maintenance?: boolean;
+  /** "YYYY-MM-DD" in the user's calendar; dates the maintenance entry. Defaults to the server's today. */
+  date?: string;
 };
 
 // ---- Client ---------------------------------------------------------------------------
 export class CustomApi extends BaseAPI {
-  ping() {
-    return this.http.get<XPing>({ url: route("/x/ping") });
-  }
-
   // ---- Google Calendar (G1) ----
   gcalStatus() {
     return this.http.get<XGcalStatus>({ url: route("/x/gcal/status") });
@@ -230,7 +219,7 @@ export class CustomApi extends BaseAPI {
   // ---- Google Calendar sync (G2) ----
   /** "Sync now": reconcile this group's calendar immediately. */
   gcalSync() {
-    return this.http.post<undefined, XGcalSyncResult & XError>({ url: route("/x/gcal/sync") });
+    return this.http.post<undefined, XGcalSyncResult>({ url: route("/x/gcal/sync") });
   }
 
   // ---- ICS feed (G4) ----
