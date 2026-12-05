@@ -26,8 +26,8 @@ func newStepEnv(t *testing.T) stepEnv {
 	t.Helper()
 	r := newRecEnv(t, nil)
 	r.rec = gcal.NewReconciler(r.svc, gcal.ReconcilerOptions{Debounce: 30 * time.Millisecond},
-		gcal.MaintenanceProvider{Source: r.lister, BaseURL: "https://homebox.example.org"},
-		gcal.StepProvider{Source: gcal.EntStepLister{Ent: r.ent}, BaseURL: "https://homebox.example.org"})
+		gcal.MaintenanceProvider{Source: r.lister, BaseURL: testBaseURL},
+		gcal.StepProvider{Source: gcal.EntStepLister{Ent: r.ent}, BaseURL: testBaseURL})
 	return stepEnv{recEnv: r, repo: projects.NewRepo(r.ent, r.db.SQL, r.db.Dialect)}
 }
 
@@ -63,7 +63,7 @@ func TestXReconcileProjectStepDueAppearsThenDone(t *testing.T) {
 	assert.Contains(t, ev.Description, "Intel X550")
 	assert.Contains(t, ev.Description, "Estimated cost: $80.00")
 	assert.Contains(t, ev.Description, url)
-	assert.Contains(t, ev.Description, "https://homebox.example.org/x/projects/"+p.ID.String())
+	assert.Contains(t, ev.Description, testBaseURL+"/x/projects/"+p.ID.String())
 	require.NotNil(t, ev.Reminders)
 	require.Len(t, ev.Reminders.Overrides, 1, "an open step reminds")
 	assert.True(t, ev.IsOurs())
