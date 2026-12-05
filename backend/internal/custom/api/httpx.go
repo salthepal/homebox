@@ -13,6 +13,7 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/core/services"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/gcal"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/projects"
+	"github.com/sysadminsmedia/homebox/backend/internal/custom/recurring"
 	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 )
 
@@ -62,9 +63,9 @@ func mapErr(err error) error {
 		return nil
 	case errors.Is(err, ErrForbidden):
 		return validate.NewRequestError(err, http.StatusForbidden)
-	case errors.Is(err, projects.ErrNotFound):
+	case errors.Is(err, projects.ErrNotFound), errors.Is(err, recurring.ErrNotFound):
 		return validate.NewRequestError(errors.New("not found"), http.StatusNotFound)
-	case errors.Is(err, projects.ErrInvalid), errors.Is(err, gcal.ErrInvalidSetting):
+	case errors.Is(err, projects.ErrInvalid), errors.Is(err, recurring.ErrInvalid), errors.Is(err, gcal.ErrInvalidSetting):
 		return validate.NewRequestError(err, http.StatusBadRequest)
 	case errors.Is(err, projects.ErrConflict):
 		return validate.NewRequestError(err, http.StatusConflict)

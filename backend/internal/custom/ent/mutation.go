@@ -16,6 +16,7 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xgcalconnection"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xgcallink"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xicsfeed"
+	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xmaintenanceschedule"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xmeta"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xproject"
 	"github.com/sysadminsmedia/homebox/backend/internal/custom/ent/xprojectstep"
@@ -30,12 +31,13 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeXGcalConnection = "XGcalConnection"
-	TypeXGcalLink       = "XGcalLink"
-	TypeXIcsFeed        = "XIcsFeed"
-	TypeXMeta           = "XMeta"
-	TypeXProject        = "XProject"
-	TypeXProjectStep    = "XProjectStep"
+	TypeXGcalConnection      = "XGcalConnection"
+	TypeXGcalLink            = "XGcalLink"
+	TypeXIcsFeed             = "XIcsFeed"
+	TypeXMaintenanceSchedule = "XMaintenanceSchedule"
+	TypeXMeta                = "XMeta"
+	TypeXProject             = "XProject"
+	TypeXProjectStep         = "XProjectStep"
 )
 
 // XGcalConnectionMutation represents an operation that mutates the XGcalConnection nodes in the graph.
@@ -2192,6 +2194,1224 @@ func (m *XIcsFeedMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *XIcsFeedMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown XIcsFeed edge %s", name)
+}
+
+// XMaintenanceScheduleMutation represents an operation that mutates the XMaintenanceSchedule nodes in the graph.
+type XMaintenanceScheduleMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *uuid.UUID
+	group_id            *uuid.UUID
+	entity_id           *uuid.UUID
+	name                *string
+	description         *string
+	est_cost            *float64
+	addest_cost         *float64
+	interval_n          *int
+	addinterval_n       *int
+	interval_unit       *xmaintenanceschedule.IntervalUnit
+	anchor              *xmaintenanceschedule.Anchor
+	anchor_date         *time.Time
+	next_date           *time.Time
+	current_entry_id    *uuid.UUID
+	last_completed_date *time.Time
+	active              *bool
+	created_at          *time.Time
+	updated_at          *time.Time
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*XMaintenanceSchedule, error)
+	predicates          []predicate.XMaintenanceSchedule
+}
+
+var _ ent.Mutation = (*XMaintenanceScheduleMutation)(nil)
+
+// xmaintenancescheduleOption allows management of the mutation configuration using functional options.
+type xmaintenancescheduleOption func(*XMaintenanceScheduleMutation)
+
+// newXMaintenanceScheduleMutation creates new mutation for the XMaintenanceSchedule entity.
+func newXMaintenanceScheduleMutation(c config, op Op, opts ...xmaintenancescheduleOption) *XMaintenanceScheduleMutation {
+	m := &XMaintenanceScheduleMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeXMaintenanceSchedule,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withXMaintenanceScheduleID sets the ID field of the mutation.
+func withXMaintenanceScheduleID(id uuid.UUID) xmaintenancescheduleOption {
+	return func(m *XMaintenanceScheduleMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *XMaintenanceSchedule
+		)
+		m.oldValue = func(ctx context.Context) (*XMaintenanceSchedule, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().XMaintenanceSchedule.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withXMaintenanceSchedule sets the old XMaintenanceSchedule of the mutation.
+func withXMaintenanceSchedule(node *XMaintenanceSchedule) xmaintenancescheduleOption {
+	return func(m *XMaintenanceScheduleMutation) {
+		m.oldValue = func(context.Context) (*XMaintenanceSchedule, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m XMaintenanceScheduleMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m XMaintenanceScheduleMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of XMaintenanceSchedule entities.
+func (m *XMaintenanceScheduleMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *XMaintenanceScheduleMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *XMaintenanceScheduleMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().XMaintenanceSchedule.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetGroupID sets the "group_id" field.
+func (m *XMaintenanceScheduleMutation) SetGroupID(u uuid.UUID) {
+	m.group_id = &u
+}
+
+// GroupID returns the value of the "group_id" field in the mutation.
+func (m *XMaintenanceScheduleMutation) GroupID() (r uuid.UUID, exists bool) {
+	v := m.group_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGroupID returns the old "group_id" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldGroupID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGroupID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGroupID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGroupID: %w", err)
+	}
+	return oldValue.GroupID, nil
+}
+
+// ResetGroupID resets all changes to the "group_id" field.
+func (m *XMaintenanceScheduleMutation) ResetGroupID() {
+	m.group_id = nil
+}
+
+// SetEntityID sets the "entity_id" field.
+func (m *XMaintenanceScheduleMutation) SetEntityID(u uuid.UUID) {
+	m.entity_id = &u
+}
+
+// EntityID returns the value of the "entity_id" field in the mutation.
+func (m *XMaintenanceScheduleMutation) EntityID() (r uuid.UUID, exists bool) {
+	v := m.entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEntityID returns the old "entity_id" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldEntityID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEntityID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEntityID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEntityID: %w", err)
+	}
+	return oldValue.EntityID, nil
+}
+
+// ResetEntityID resets all changes to the "entity_id" field.
+func (m *XMaintenanceScheduleMutation) ResetEntityID() {
+	m.entity_id = nil
+}
+
+// SetName sets the "name" field.
+func (m *XMaintenanceScheduleMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *XMaintenanceScheduleMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *XMaintenanceScheduleMutation) ResetName() {
+	m.name = nil
+}
+
+// SetDescription sets the "description" field.
+func (m *XMaintenanceScheduleMutation) SetDescription(s string) {
+	m.description = &s
+}
+
+// Description returns the value of the "description" field in the mutation.
+func (m *XMaintenanceScheduleMutation) Description() (r string, exists bool) {
+	v := m.description
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDescription returns the old "description" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldDescription(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDescription is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDescription requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDescription: %w", err)
+	}
+	return oldValue.Description, nil
+}
+
+// ResetDescription resets all changes to the "description" field.
+func (m *XMaintenanceScheduleMutation) ResetDescription() {
+	m.description = nil
+}
+
+// SetEstCost sets the "est_cost" field.
+func (m *XMaintenanceScheduleMutation) SetEstCost(f float64) {
+	m.est_cost = &f
+	m.addest_cost = nil
+}
+
+// EstCost returns the value of the "est_cost" field in the mutation.
+func (m *XMaintenanceScheduleMutation) EstCost() (r float64, exists bool) {
+	v := m.est_cost
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEstCost returns the old "est_cost" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldEstCost(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEstCost is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEstCost requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEstCost: %w", err)
+	}
+	return oldValue.EstCost, nil
+}
+
+// AddEstCost adds f to the "est_cost" field.
+func (m *XMaintenanceScheduleMutation) AddEstCost(f float64) {
+	if m.addest_cost != nil {
+		*m.addest_cost += f
+	} else {
+		m.addest_cost = &f
+	}
+}
+
+// AddedEstCost returns the value that was added to the "est_cost" field in this mutation.
+func (m *XMaintenanceScheduleMutation) AddedEstCost() (r float64, exists bool) {
+	v := m.addest_cost
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearEstCost clears the value of the "est_cost" field.
+func (m *XMaintenanceScheduleMutation) ClearEstCost() {
+	m.est_cost = nil
+	m.addest_cost = nil
+	m.clearedFields[xmaintenanceschedule.FieldEstCost] = struct{}{}
+}
+
+// EstCostCleared returns if the "est_cost" field was cleared in this mutation.
+func (m *XMaintenanceScheduleMutation) EstCostCleared() bool {
+	_, ok := m.clearedFields[xmaintenanceschedule.FieldEstCost]
+	return ok
+}
+
+// ResetEstCost resets all changes to the "est_cost" field.
+func (m *XMaintenanceScheduleMutation) ResetEstCost() {
+	m.est_cost = nil
+	m.addest_cost = nil
+	delete(m.clearedFields, xmaintenanceschedule.FieldEstCost)
+}
+
+// SetIntervalN sets the "interval_n" field.
+func (m *XMaintenanceScheduleMutation) SetIntervalN(i int) {
+	m.interval_n = &i
+	m.addinterval_n = nil
+}
+
+// IntervalN returns the value of the "interval_n" field in the mutation.
+func (m *XMaintenanceScheduleMutation) IntervalN() (r int, exists bool) {
+	v := m.interval_n
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIntervalN returns the old "interval_n" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldIntervalN(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIntervalN is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIntervalN requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIntervalN: %w", err)
+	}
+	return oldValue.IntervalN, nil
+}
+
+// AddIntervalN adds i to the "interval_n" field.
+func (m *XMaintenanceScheduleMutation) AddIntervalN(i int) {
+	if m.addinterval_n != nil {
+		*m.addinterval_n += i
+	} else {
+		m.addinterval_n = &i
+	}
+}
+
+// AddedIntervalN returns the value that was added to the "interval_n" field in this mutation.
+func (m *XMaintenanceScheduleMutation) AddedIntervalN() (r int, exists bool) {
+	v := m.addinterval_n
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetIntervalN resets all changes to the "interval_n" field.
+func (m *XMaintenanceScheduleMutation) ResetIntervalN() {
+	m.interval_n = nil
+	m.addinterval_n = nil
+}
+
+// SetIntervalUnit sets the "interval_unit" field.
+func (m *XMaintenanceScheduleMutation) SetIntervalUnit(xu xmaintenanceschedule.IntervalUnit) {
+	m.interval_unit = &xu
+}
+
+// IntervalUnit returns the value of the "interval_unit" field in the mutation.
+func (m *XMaintenanceScheduleMutation) IntervalUnit() (r xmaintenanceschedule.IntervalUnit, exists bool) {
+	v := m.interval_unit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIntervalUnit returns the old "interval_unit" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldIntervalUnit(ctx context.Context) (v xmaintenanceschedule.IntervalUnit, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIntervalUnit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIntervalUnit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIntervalUnit: %w", err)
+	}
+	return oldValue.IntervalUnit, nil
+}
+
+// ResetIntervalUnit resets all changes to the "interval_unit" field.
+func (m *XMaintenanceScheduleMutation) ResetIntervalUnit() {
+	m.interval_unit = nil
+}
+
+// SetAnchor sets the "anchor" field.
+func (m *XMaintenanceScheduleMutation) SetAnchor(x xmaintenanceschedule.Anchor) {
+	m.anchor = &x
+}
+
+// Anchor returns the value of the "anchor" field in the mutation.
+func (m *XMaintenanceScheduleMutation) Anchor() (r xmaintenanceschedule.Anchor, exists bool) {
+	v := m.anchor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnchor returns the old "anchor" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldAnchor(ctx context.Context) (v xmaintenanceschedule.Anchor, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnchor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnchor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnchor: %w", err)
+	}
+	return oldValue.Anchor, nil
+}
+
+// ResetAnchor resets all changes to the "anchor" field.
+func (m *XMaintenanceScheduleMutation) ResetAnchor() {
+	m.anchor = nil
+}
+
+// SetAnchorDate sets the "anchor_date" field.
+func (m *XMaintenanceScheduleMutation) SetAnchorDate(t time.Time) {
+	m.anchor_date = &t
+}
+
+// AnchorDate returns the value of the "anchor_date" field in the mutation.
+func (m *XMaintenanceScheduleMutation) AnchorDate() (r time.Time, exists bool) {
+	v := m.anchor_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnchorDate returns the old "anchor_date" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldAnchorDate(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnchorDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnchorDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnchorDate: %w", err)
+	}
+	return oldValue.AnchorDate, nil
+}
+
+// ResetAnchorDate resets all changes to the "anchor_date" field.
+func (m *XMaintenanceScheduleMutation) ResetAnchorDate() {
+	m.anchor_date = nil
+}
+
+// SetNextDate sets the "next_date" field.
+func (m *XMaintenanceScheduleMutation) SetNextDate(t time.Time) {
+	m.next_date = &t
+}
+
+// NextDate returns the value of the "next_date" field in the mutation.
+func (m *XMaintenanceScheduleMutation) NextDate() (r time.Time, exists bool) {
+	v := m.next_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNextDate returns the old "next_date" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldNextDate(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNextDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNextDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNextDate: %w", err)
+	}
+	return oldValue.NextDate, nil
+}
+
+// ResetNextDate resets all changes to the "next_date" field.
+func (m *XMaintenanceScheduleMutation) ResetNextDate() {
+	m.next_date = nil
+}
+
+// SetCurrentEntryID sets the "current_entry_id" field.
+func (m *XMaintenanceScheduleMutation) SetCurrentEntryID(u uuid.UUID) {
+	m.current_entry_id = &u
+}
+
+// CurrentEntryID returns the value of the "current_entry_id" field in the mutation.
+func (m *XMaintenanceScheduleMutation) CurrentEntryID() (r uuid.UUID, exists bool) {
+	v := m.current_entry_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCurrentEntryID returns the old "current_entry_id" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldCurrentEntryID(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCurrentEntryID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCurrentEntryID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCurrentEntryID: %w", err)
+	}
+	return oldValue.CurrentEntryID, nil
+}
+
+// ClearCurrentEntryID clears the value of the "current_entry_id" field.
+func (m *XMaintenanceScheduleMutation) ClearCurrentEntryID() {
+	m.current_entry_id = nil
+	m.clearedFields[xmaintenanceschedule.FieldCurrentEntryID] = struct{}{}
+}
+
+// CurrentEntryIDCleared returns if the "current_entry_id" field was cleared in this mutation.
+func (m *XMaintenanceScheduleMutation) CurrentEntryIDCleared() bool {
+	_, ok := m.clearedFields[xmaintenanceschedule.FieldCurrentEntryID]
+	return ok
+}
+
+// ResetCurrentEntryID resets all changes to the "current_entry_id" field.
+func (m *XMaintenanceScheduleMutation) ResetCurrentEntryID() {
+	m.current_entry_id = nil
+	delete(m.clearedFields, xmaintenanceschedule.FieldCurrentEntryID)
+}
+
+// SetLastCompletedDate sets the "last_completed_date" field.
+func (m *XMaintenanceScheduleMutation) SetLastCompletedDate(t time.Time) {
+	m.last_completed_date = &t
+}
+
+// LastCompletedDate returns the value of the "last_completed_date" field in the mutation.
+func (m *XMaintenanceScheduleMutation) LastCompletedDate() (r time.Time, exists bool) {
+	v := m.last_completed_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastCompletedDate returns the old "last_completed_date" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldLastCompletedDate(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastCompletedDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastCompletedDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastCompletedDate: %w", err)
+	}
+	return oldValue.LastCompletedDate, nil
+}
+
+// ClearLastCompletedDate clears the value of the "last_completed_date" field.
+func (m *XMaintenanceScheduleMutation) ClearLastCompletedDate() {
+	m.last_completed_date = nil
+	m.clearedFields[xmaintenanceschedule.FieldLastCompletedDate] = struct{}{}
+}
+
+// LastCompletedDateCleared returns if the "last_completed_date" field was cleared in this mutation.
+func (m *XMaintenanceScheduleMutation) LastCompletedDateCleared() bool {
+	_, ok := m.clearedFields[xmaintenanceschedule.FieldLastCompletedDate]
+	return ok
+}
+
+// ResetLastCompletedDate resets all changes to the "last_completed_date" field.
+func (m *XMaintenanceScheduleMutation) ResetLastCompletedDate() {
+	m.last_completed_date = nil
+	delete(m.clearedFields, xmaintenanceschedule.FieldLastCompletedDate)
+}
+
+// SetActive sets the "active" field.
+func (m *XMaintenanceScheduleMutation) SetActive(b bool) {
+	m.active = &b
+}
+
+// Active returns the value of the "active" field in the mutation.
+func (m *XMaintenanceScheduleMutation) Active() (r bool, exists bool) {
+	v := m.active
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActive returns the old "active" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldActive(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActive is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActive requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActive: %w", err)
+	}
+	return oldValue.Active, nil
+}
+
+// ResetActive resets all changes to the "active" field.
+func (m *XMaintenanceScheduleMutation) ResetActive() {
+	m.active = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *XMaintenanceScheduleMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *XMaintenanceScheduleMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *XMaintenanceScheduleMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *XMaintenanceScheduleMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *XMaintenanceScheduleMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the XMaintenanceSchedule entity.
+// If the XMaintenanceSchedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *XMaintenanceScheduleMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *XMaintenanceScheduleMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the XMaintenanceScheduleMutation builder.
+func (m *XMaintenanceScheduleMutation) Where(ps ...predicate.XMaintenanceSchedule) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the XMaintenanceScheduleMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *XMaintenanceScheduleMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.XMaintenanceSchedule, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *XMaintenanceScheduleMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *XMaintenanceScheduleMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (XMaintenanceSchedule).
+func (m *XMaintenanceScheduleMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *XMaintenanceScheduleMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.group_id != nil {
+		fields = append(fields, xmaintenanceschedule.FieldGroupID)
+	}
+	if m.entity_id != nil {
+		fields = append(fields, xmaintenanceschedule.FieldEntityID)
+	}
+	if m.name != nil {
+		fields = append(fields, xmaintenanceschedule.FieldName)
+	}
+	if m.description != nil {
+		fields = append(fields, xmaintenanceschedule.FieldDescription)
+	}
+	if m.est_cost != nil {
+		fields = append(fields, xmaintenanceschedule.FieldEstCost)
+	}
+	if m.interval_n != nil {
+		fields = append(fields, xmaintenanceschedule.FieldIntervalN)
+	}
+	if m.interval_unit != nil {
+		fields = append(fields, xmaintenanceschedule.FieldIntervalUnit)
+	}
+	if m.anchor != nil {
+		fields = append(fields, xmaintenanceschedule.FieldAnchor)
+	}
+	if m.anchor_date != nil {
+		fields = append(fields, xmaintenanceschedule.FieldAnchorDate)
+	}
+	if m.next_date != nil {
+		fields = append(fields, xmaintenanceschedule.FieldNextDate)
+	}
+	if m.current_entry_id != nil {
+		fields = append(fields, xmaintenanceschedule.FieldCurrentEntryID)
+	}
+	if m.last_completed_date != nil {
+		fields = append(fields, xmaintenanceschedule.FieldLastCompletedDate)
+	}
+	if m.active != nil {
+		fields = append(fields, xmaintenanceschedule.FieldActive)
+	}
+	if m.created_at != nil {
+		fields = append(fields, xmaintenanceschedule.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, xmaintenanceschedule.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *XMaintenanceScheduleMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case xmaintenanceschedule.FieldGroupID:
+		return m.GroupID()
+	case xmaintenanceschedule.FieldEntityID:
+		return m.EntityID()
+	case xmaintenanceschedule.FieldName:
+		return m.Name()
+	case xmaintenanceschedule.FieldDescription:
+		return m.Description()
+	case xmaintenanceschedule.FieldEstCost:
+		return m.EstCost()
+	case xmaintenanceschedule.FieldIntervalN:
+		return m.IntervalN()
+	case xmaintenanceschedule.FieldIntervalUnit:
+		return m.IntervalUnit()
+	case xmaintenanceschedule.FieldAnchor:
+		return m.Anchor()
+	case xmaintenanceschedule.FieldAnchorDate:
+		return m.AnchorDate()
+	case xmaintenanceschedule.FieldNextDate:
+		return m.NextDate()
+	case xmaintenanceschedule.FieldCurrentEntryID:
+		return m.CurrentEntryID()
+	case xmaintenanceschedule.FieldLastCompletedDate:
+		return m.LastCompletedDate()
+	case xmaintenanceschedule.FieldActive:
+		return m.Active()
+	case xmaintenanceschedule.FieldCreatedAt:
+		return m.CreatedAt()
+	case xmaintenanceschedule.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *XMaintenanceScheduleMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case xmaintenanceschedule.FieldGroupID:
+		return m.OldGroupID(ctx)
+	case xmaintenanceschedule.FieldEntityID:
+		return m.OldEntityID(ctx)
+	case xmaintenanceschedule.FieldName:
+		return m.OldName(ctx)
+	case xmaintenanceschedule.FieldDescription:
+		return m.OldDescription(ctx)
+	case xmaintenanceschedule.FieldEstCost:
+		return m.OldEstCost(ctx)
+	case xmaintenanceschedule.FieldIntervalN:
+		return m.OldIntervalN(ctx)
+	case xmaintenanceschedule.FieldIntervalUnit:
+		return m.OldIntervalUnit(ctx)
+	case xmaintenanceschedule.FieldAnchor:
+		return m.OldAnchor(ctx)
+	case xmaintenanceschedule.FieldAnchorDate:
+		return m.OldAnchorDate(ctx)
+	case xmaintenanceschedule.FieldNextDate:
+		return m.OldNextDate(ctx)
+	case xmaintenanceschedule.FieldCurrentEntryID:
+		return m.OldCurrentEntryID(ctx)
+	case xmaintenanceschedule.FieldLastCompletedDate:
+		return m.OldLastCompletedDate(ctx)
+	case xmaintenanceschedule.FieldActive:
+		return m.OldActive(ctx)
+	case xmaintenanceschedule.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case xmaintenanceschedule.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown XMaintenanceSchedule field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *XMaintenanceScheduleMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case xmaintenanceschedule.FieldGroupID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGroupID(v)
+		return nil
+	case xmaintenanceschedule.FieldEntityID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEntityID(v)
+		return nil
+	case xmaintenanceschedule.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case xmaintenanceschedule.FieldDescription:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDescription(v)
+		return nil
+	case xmaintenanceschedule.FieldEstCost:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEstCost(v)
+		return nil
+	case xmaintenanceschedule.FieldIntervalN:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIntervalN(v)
+		return nil
+	case xmaintenanceschedule.FieldIntervalUnit:
+		v, ok := value.(xmaintenanceschedule.IntervalUnit)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIntervalUnit(v)
+		return nil
+	case xmaintenanceschedule.FieldAnchor:
+		v, ok := value.(xmaintenanceschedule.Anchor)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnchor(v)
+		return nil
+	case xmaintenanceschedule.FieldAnchorDate:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnchorDate(v)
+		return nil
+	case xmaintenanceschedule.FieldNextDate:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNextDate(v)
+		return nil
+	case xmaintenanceschedule.FieldCurrentEntryID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCurrentEntryID(v)
+		return nil
+	case xmaintenanceschedule.FieldLastCompletedDate:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastCompletedDate(v)
+		return nil
+	case xmaintenanceschedule.FieldActive:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActive(v)
+		return nil
+	case xmaintenanceschedule.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case xmaintenanceschedule.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown XMaintenanceSchedule field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *XMaintenanceScheduleMutation) AddedFields() []string {
+	var fields []string
+	if m.addest_cost != nil {
+		fields = append(fields, xmaintenanceschedule.FieldEstCost)
+	}
+	if m.addinterval_n != nil {
+		fields = append(fields, xmaintenanceschedule.FieldIntervalN)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *XMaintenanceScheduleMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case xmaintenanceschedule.FieldEstCost:
+		return m.AddedEstCost()
+	case xmaintenanceschedule.FieldIntervalN:
+		return m.AddedIntervalN()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *XMaintenanceScheduleMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case xmaintenanceschedule.FieldEstCost:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEstCost(v)
+		return nil
+	case xmaintenanceschedule.FieldIntervalN:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddIntervalN(v)
+		return nil
+	}
+	return fmt.Errorf("unknown XMaintenanceSchedule numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *XMaintenanceScheduleMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(xmaintenanceschedule.FieldEstCost) {
+		fields = append(fields, xmaintenanceschedule.FieldEstCost)
+	}
+	if m.FieldCleared(xmaintenanceschedule.FieldCurrentEntryID) {
+		fields = append(fields, xmaintenanceschedule.FieldCurrentEntryID)
+	}
+	if m.FieldCleared(xmaintenanceschedule.FieldLastCompletedDate) {
+		fields = append(fields, xmaintenanceschedule.FieldLastCompletedDate)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *XMaintenanceScheduleMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *XMaintenanceScheduleMutation) ClearField(name string) error {
+	switch name {
+	case xmaintenanceschedule.FieldEstCost:
+		m.ClearEstCost()
+		return nil
+	case xmaintenanceschedule.FieldCurrentEntryID:
+		m.ClearCurrentEntryID()
+		return nil
+	case xmaintenanceschedule.FieldLastCompletedDate:
+		m.ClearLastCompletedDate()
+		return nil
+	}
+	return fmt.Errorf("unknown XMaintenanceSchedule nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *XMaintenanceScheduleMutation) ResetField(name string) error {
+	switch name {
+	case xmaintenanceschedule.FieldGroupID:
+		m.ResetGroupID()
+		return nil
+	case xmaintenanceschedule.FieldEntityID:
+		m.ResetEntityID()
+		return nil
+	case xmaintenanceschedule.FieldName:
+		m.ResetName()
+		return nil
+	case xmaintenanceschedule.FieldDescription:
+		m.ResetDescription()
+		return nil
+	case xmaintenanceschedule.FieldEstCost:
+		m.ResetEstCost()
+		return nil
+	case xmaintenanceschedule.FieldIntervalN:
+		m.ResetIntervalN()
+		return nil
+	case xmaintenanceschedule.FieldIntervalUnit:
+		m.ResetIntervalUnit()
+		return nil
+	case xmaintenanceschedule.FieldAnchor:
+		m.ResetAnchor()
+		return nil
+	case xmaintenanceschedule.FieldAnchorDate:
+		m.ResetAnchorDate()
+		return nil
+	case xmaintenanceschedule.FieldNextDate:
+		m.ResetNextDate()
+		return nil
+	case xmaintenanceschedule.FieldCurrentEntryID:
+		m.ResetCurrentEntryID()
+		return nil
+	case xmaintenanceschedule.FieldLastCompletedDate:
+		m.ResetLastCompletedDate()
+		return nil
+	case xmaintenanceschedule.FieldActive:
+		m.ResetActive()
+		return nil
+	case xmaintenanceschedule.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case xmaintenanceschedule.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown XMaintenanceSchedule field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *XMaintenanceScheduleMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *XMaintenanceScheduleMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *XMaintenanceScheduleMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *XMaintenanceScheduleMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *XMaintenanceScheduleMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *XMaintenanceScheduleMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *XMaintenanceScheduleMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown XMaintenanceSchedule unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *XMaintenanceScheduleMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown XMaintenanceSchedule edge %s", name)
 }
 
 // XMetaMutation represents an operation that mutates the XMeta nodes in the graph.

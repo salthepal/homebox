@@ -45,6 +45,18 @@ func (f XIcsFeedFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.XIcsFeedMutation", m)
 }
 
+// The XMaintenanceScheduleFunc type is an adapter to allow the use of ordinary
+// function as XMaintenanceSchedule mutator.
+type XMaintenanceScheduleFunc func(context.Context, *ent.XMaintenanceScheduleMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f XMaintenanceScheduleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.XMaintenanceScheduleMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.XMaintenanceScheduleMutation", m)
+}
+
 // The XMetaFunc type is an adapter to allow the use of ordinary
 // function as XMeta mutator.
 type XMetaFunc func(context.Context, *ent.XMetaMutation) (ent.Value, error)

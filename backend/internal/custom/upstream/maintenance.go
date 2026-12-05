@@ -56,6 +56,53 @@ func (m *Maintenance) CreateCompleted(ctx context.Context, gid, entityID uuid.UU
 	return out.ID, nil
 }
 
+// ScheduledInput is a scheduled (not yet done) maintenance entry to create.
+type ScheduledInput struct {
+	Name        string
+	Description string
+	Cost        float64
+	Date        time.Time // scheduled date
+}
+
+// CreateScheduled creates a scheduled maintenance entry on an item in group gid and returns
+// its ID. ErrEntityNotFound when the item doesn't exist in the group.
+func (m *Maintenance) CreateScheduled(ctx context.Context, gid, entityID uuid.UUID, in ScheduledInput) (uuid.UUID, error) {
+	out, err := m.repo.Create(ctx, gid, entityID, repo.MaintenanceEntryCreate{
+		ScheduledDate: types.DateFromTime(in.Date),
+		Name:          in.Name,
+		Description:   in.Description,
+		Cost:          in.Cost,
+	})
+	if ent.IsNotFound(err) {
+		return uuid.Nil, ErrEntityNotFound
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return out.ID, nil
+}
+
+// EntryState is what custom code needs to know about one maintenance entry.
+type EntryState struct {
+	Exists        bool
+	CompletedDate *time.Time // nil while not done
+}
+
+// State reports whether entry id exists in group gid and, if so, whether it is completed.
+func (m *Maintenance) State(ctx context.Context, gid, id uuid.UUID) (EntryState, error) {
+	row, err := m.db.MaintenanceEntry.Query().
+		Where(maintenanceentry.ID(id), maintenanceentry.HasEntityWith(entity.HasGroupWith(group.ID(gid)))).
+		Select(maintenanceentry.FieldDate).
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return EntryState{}, nil
+	}
+	if err != nil {
+		return EntryState{}, err
+	}
+	return EntryState{Exists: true, CompletedDate: realDate(row.Date)}, nil
+}
+
 // Delete removes an entry in group gid (used to undo a create when a later step fails).
 func (m *Maintenance) Delete(ctx context.Context, gid, id uuid.UUID) error {
 	err := m.repo.Delete(ctx, gid, id)

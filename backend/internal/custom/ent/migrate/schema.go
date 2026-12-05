@@ -74,6 +74,43 @@ var (
 		Columns:    XIcsFeedsColumns,
 		PrimaryKey: []*schema.Column{XIcsFeedsColumns[0]},
 	}
+	// XMaintenanceSchedulesColumns holds the columns for the "x_maintenance_schedules" table.
+	XMaintenanceSchedulesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "group_id", Type: field.TypeUUID},
+		{Name: "entity_id", Type: field.TypeUUID},
+		{Name: "name", Type: field.TypeString, Size: 255},
+		{Name: "description", Type: field.TypeString, Default: ""},
+		{Name: "est_cost", Type: field.TypeFloat64, Nullable: true},
+		{Name: "interval_n", Type: field.TypeInt},
+		{Name: "interval_unit", Type: field.TypeEnum, Enums: []string{"day", "week", "month", "year"}},
+		{Name: "anchor", Type: field.TypeEnum, Enums: []string{"completion", "fixed"}, Default: "completion"},
+		{Name: "anchor_date", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "date", "sqlite3": "date"}},
+		{Name: "next_date", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "date", "sqlite3": "date"}},
+		{Name: "current_entry_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "last_completed_date", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "date", "sqlite3": "date"}},
+		{Name: "active", Type: field.TypeBool, Default: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// XMaintenanceSchedulesTable holds the schema information for the "x_maintenance_schedules" table.
+	XMaintenanceSchedulesTable = &schema.Table{
+		Name:       "x_maintenance_schedules",
+		Columns:    XMaintenanceSchedulesColumns,
+		PrimaryKey: []*schema.Column{XMaintenanceSchedulesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "xmaintenanceschedule_group_id_active",
+				Unique:  false,
+				Columns: []*schema.Column{XMaintenanceSchedulesColumns[1], XMaintenanceSchedulesColumns[13]},
+			},
+			{
+				Name:    "xmaintenanceschedule_entity_id",
+				Unique:  false,
+				Columns: []*schema.Column{XMaintenanceSchedulesColumns[2]},
+			},
+		},
+	}
 	// XMetaColumns holds the columns for the "x_meta" table.
 	XMetaColumns = []*schema.Column{
 		{Name: "key", Type: field.TypeString},
@@ -163,6 +200,7 @@ var (
 		XGcalConnectionsTable,
 		XGcalLinksTable,
 		XIcsFeedsTable,
+		XMaintenanceSchedulesTable,
 		XMetaTable,
 		XProjectsTable,
 		XProjectStepsTable,
@@ -178,6 +216,9 @@ func init() {
 	}
 	XIcsFeedsTable.Annotation = &entsql.Annotation{
 		Table: "x_ics_feeds",
+	}
+	XMaintenanceSchedulesTable.Annotation = &entsql.Annotation{
+		Table: "x_maintenance_schedules",
 	}
 	XMetaTable.Annotation = &entsql.Annotation{
 		Table: "x_meta",
