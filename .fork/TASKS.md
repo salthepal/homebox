@@ -351,3 +351,56 @@ before).
 - **Status:** manifest check passes with every route, table, env var, task, seam and page; PLAN §0/§9 and README describe
   X2–X9; this banner lists the owner steps. A Hindsight memory (tags `source:claude`, `project:homebox-fork`) records the
   tooling, the PR stack and the deploy facts.
+
+---
+
+## Phase H — "Gibson" house theme
+Styled on the house: 1897 St. Louis red brick, slate mansard and dormer, angled bay and round-arched windows, a
+brick-pier porch with white fascia and gaslight lanterns, limestone bands, iron stair rails. Everything lives in the
+custom layer: no upstream file and no new seam. (The harness assigns a single branch, so H1–H5 ship as one PR with one
+commit per task, instead of one PR per task.)
+
+### [x] H1 · Theme colors
+`layers/custom/assets/css/x-theme-gibson.css`: `.theme-gibson` (brick primary, slate secondary, limestone background,
+mortar borders, soot-brick sidebar, gaslight accents) and `.theme-gibson-night` (soot background, gaslight primary, brick
+secondary), registered through `layers/custom/nuxt.config.ts`.
+**Done when:** a vitest fails if either theme misses a variable upstream's `:root` defines, or a text/background pair
+falls below WCAG AA (4.5:1).
+
+### [x] H2 · Choosing the theme
+Upstream's picker only lists `lib/data/themes.ts` (not a seam), but `useTheme` and `public/set-theme.js` apply any
+name. A "House style" card (Light / Night / Off) with live previews writes the preference; Off restores the theme that
+was set before.
+**Done when:** picking Light/Night/Off switches the page immediately and survives a reload.
+
+### [x] H3 · Period details
+Only under the Gibson themes: a faint running-bond brick texture on the sidebar, serif headings (system serif stack, no
+font package), squarer corners, and a gaslight focus ring.
+
+### [x] H4 · Facade drawing
+`components/GibsonFacade.vue`: an SVG line drawing of the front (mansard + dormer, bay and arched windows, porch piers,
+lanterns, door, steps with rails). Colors come from the theme variables, so it recolors with any theme; windows glow
+under Gibson Night.
+
+### [x] H5 · House page `/x/house`
+Frontend only (upstream items/locations API + existing custom API, no new route or table):
+- Profile: the house item (default: the first item named "Whole House", changeable) with its custom fields as fact tiles.
+- Countdown: open projects with a target date, nearest first, with step progress.
+- Floors: top-level locations with their sub-locations and item counts.
+- Season: recurring schedules due in the next 90 days, grouped by month.
+- The House style card (H2). Nav entry "House".
+**Done when:** the page renders with data and with an empty database, and `.fork/check.sh fe seam manifest` passes.
+
+**Status (2026-12-05):** H1–H5 done, frontend only (no Go change, no migration, no new seam).
+- Theme CSS is emitted *before* upstream's `main.css` (Nuxt puts layer CSS first), so the theme blocks are
+  `html.theme-gibson, .theme-gibson`: the `html.` form outranks upstream's `:root`, the bare class scopes a theme to a
+  preview. The Off preview uses `.homebox` for the default theme (upstream has no `.theme-homebox` block) plus
+  `.x-no-house-vars`.
+- Plurals use ICU syntax (`{n, plural, one {# day} other {# days}}`): upstream compiles messages with IntlMessageFormat.
+- Tests: `lib/theme-gibson.test.ts` (every upstream `:root` variable defined; 12 text/background pairs ≥ 4.5:1; primary
+  ≥ 3:1 on the background, both themes) and `lib/house.test.ts` (style switching and restore, day counts across DST
+  and year ends, countdown order, season grouping, field facts, floors).
+- Browser-checked against a local backend with seeded data: Light/Night/Off switch the whole app at once and survive a
+  reload; Off restores the earlier theme; the collection switcher stays readable in the dark light-theme sidebar.
+- Known: upstream's date picker and invite dialog pick dark mode from upstream's `darkThemes` list, so under Gibson Night
+  they render light. Fixing that needs a seam in `lib/data/themes.ts`; not done.

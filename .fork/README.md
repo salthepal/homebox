@@ -53,6 +53,13 @@ log; mark it done there and the next one appears (counted from the completion da
 of every month). Skip, pause, edit or delete from the *Recurring* tab on an item or the *Recurring* page (`/x/recurring`).
 Google Calendar and the ICS feed show the entries like any other maintenance.
 
+### House page and the "Gibson" theme
+`/x/house` (nav: *House*) is a front page for the house: a drawing of the front, the house item's custom fields as facts
+(it picks the first item named "Whole House"; the pencil changes it), countdowns to open projects with a target date,
+recurring maintenance due in the next 90 days, and floors (top-level locations with their rooms and item counts).
+Its *House style* card switches the whole app to **Gibson** (brick, slate, limestone) or **Gibson Night** (soot and
+gaslight), styled on the house; *Off* restores the previous theme. The choice is per browser, like every theme.
+
 ## Configuration (environment variables)
 
 All custom settings use the `HBOX_X_` prefix. Everything is optional; with nothing set Projects and the ICS feed work and
