@@ -30,6 +30,10 @@ const (
 	CallbackPath = "/api/v1/x/gcal/callback"
 	// MaxReminderMinutes is Google's limit for event reminders (4 weeks).
 	MaxReminderMinutes = 40320
+
+	// DefaultHTTPTimeout bounds each request to Google (token, API, revoke) when
+	// Options.HTTPClient is nil.
+	DefaultHTTPTimeout = 30 * time.Second
 )
 
 var (
@@ -54,11 +58,13 @@ func (e *NotConfiguredError) Error() string {
 // Options override Google endpoints and timing. The zero value targets real Google; tests
 // point the URLs at an httptest fake.
 type Options struct {
-	AuthURL    string
-	TokenURL   string
-	RevokeURL  string
-	APIBase    string
-	HTTPClient *http.Client // base client for token and API calls; nil = http.DefaultClient
+	AuthURL   string
+	TokenURL  string
+	RevokeURL string
+	APIBase   string
+	// HTTPClient is the base client for token and API calls. Nil means a client with
+	// DefaultHTTPTimeout; its Timeout also applies to the authorized API client.
+	HTTPClient *http.Client
 	Now        func() time.Time
 	Backoff    time.Duration
 	Sleep      func(ctx context.Context, d time.Duration) error
@@ -94,6 +100,9 @@ func New(c *xent.Client, cfg xconfig.Config, opt Options) *Service {
 	}
 	if opt.Now == nil {
 		opt.Now = time.Now
+	}
+	if opt.HTTPClient == nil {
+		opt.HTTPClient = &http.Client{Timeout: DefaultHTTPTimeout}
 	}
 	return &Service{cfg: cfg, store: NewStore(c), opt: opt}
 }
@@ -172,10 +181,7 @@ func (s *Service) oauthConfig() *oauth2.Config {
 
 // withHTTP puts the configured base client in ctx so oauth2 uses it for token calls.
 func (s *Service) withHTTP(ctx context.Context) context.Context {
-	if s.opt.HTTPClient != nil {
-		return context.WithValue(ctx, oauth2.HTTPClient, s.opt.HTTPClient)
-	}
-	return ctx
+	return context.WithValue(ctx, oauth2.HTTPClient, s.opt.HTTPClient)
 }
 
 // ConnectURL returns the Google consent URL for the acting user and group. The state is
@@ -270,8 +276,12 @@ func (s *Service) Client(ctx context.Context, gid uuid.UUID) (*Client, Connectio
 	}
 	hctx := s.withHTTP(ctx)
 	ts := s.oauthConfig().TokenSource(hctx, &oauth2.Token{RefreshToken: string(rt)})
+	// oauth2.NewClient reuses the base client's transport but not its Timeout: copy it, so a
+	// stalled API call can't hang a sync (which holds the group lock).
+	hc := oauth2.NewClient(hctx, ts)
+	hc.Timeout = s.opt.HTTPClient.Timeout
 	return &Client{
-		HTTP: oauth2.NewClient(hctx, ts), BaseURL: s.opt.APIBase,
+		HTTP: hc, BaseURL: s.opt.APIBase,
 		Backoff: s.opt.Backoff, Sleep: s.opt.Sleep,
 	}, conn, nil
 }
@@ -518,9 +528,6 @@ func (s *Service) revoke(ctx context.Context, conn Connection) {
 		return
 	}
 	hc := s.opt.HTTPClient
-	if hc == nil {
-		hc = http.DefaultClient
-	}
 	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(rctx, http.MethodPost, s.opt.RevokeURL,
