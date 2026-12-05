@@ -19,7 +19,7 @@
     { x: 332, w: 24 },
   ];
   const lanterns = [L - 26, L + 26, R];
-  const arches = [R - 34, R + 6];
+  const arches = [R - 38, R + 4];
   const upperSteps = Array.from({ length: 8 }, (_, i) => ({ y: 380 + i * 6, x: R - 38, w: 76 }));
   const lowerSteps = Array.from({ length: 7 }, (_, i) => ({ y: 428 + i * 10.5, x: R - 43, w: 86 }));
   const shrubs = [
@@ -100,9 +100,10 @@
 
     <!-- two round-arched windows on the right column -->
     <g v-for="x in arches" :key="x">
-      <path class="trim" :d="`M${x},216 V176 A14 14 0 0 1 ${x + 28},176 V216 Z`" />
-      <path class="glass" :d="`M${x + 3.5},213 V176 A10.5 10.5 0 0 1 ${x + 24.5},176 V213 Z`" />
-      <rect class="trim" :x="x - 3" y="215" width="34" height="4" />
+      <path class="trim" :d="`M${x},217 V169 A17 17 0 0 1 ${x + 34},169 V217 Z`" />
+      <path class="glass" :d="`M${x + 4},213 V169 A13 13 0 0 1 ${x + 30},169 V213 Z`" />
+      <line class="trim-line" :x1="x + 4" y1="184" :x2="x + 30" y2="184" />
+      <rect class="trim" :x="x - 3" y="215" width="40" height="4" />
     </g>
 
     <!-- porch roof: white fascia, dark beam, light soffit -->
