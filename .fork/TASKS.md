@@ -1,7 +1,9 @@
 # Task list and history
 
-> **Status (2026-12-04):** F1–F3, P1–P5, G1–G4 and X1 are done and merged into `custom`. The **X2–X10** round (audit
-> follow-ups, below under "Phase X") is in progress, one PR each. Owner-side items are listed in the X2 audit notes.
+> **Status (2026-12-04):** F1–F3, P1–P5, G1–G4 and X1 are merged into `custom`. The **X2–X10** audit round (below under
+> "Phase X") is done as a stack of draft PRs, one per task, each based on the previous one; merge them in order. Owner-side
+> items: disable upstream workflows, set `SYNC_TOKEN` and run `x-sync-main`/`x-rebase` once, back up Postgres before
+> deploying (migration `00005`, recurring maintenance), and enable Tailscale Funnel only if an internet calendar service must read the ICS feed.
 > See `README.md` for the overview and `PLAN.md` §9 for what was built.
 
 **How to work a task (agents):**
@@ -344,5 +346,8 @@ before).
   Tests: `TestXIcsClientIPForwardedFor`.
 - Owner: the Cloudflare Access bypass is no longer needed; enable Funnel only if an internet calendar service must fetch the feed.
 
-### [ ] X10 · Close-out
+### [x] X10 · Close-out
 - manifest/API/PLAN §9 refresh for X3–X9, and the Hindsight memory of the new tooling.
+- **Status:** manifest check passes with every route, table, env var, task, seam and page; PLAN §0/§9 and README describe
+  X2–X9; this banner lists the owner steps. A Hindsight memory (tags `source:claude`, `project:homebox-fork`) records the
+  tooling, the PR stack and the deploy facts.

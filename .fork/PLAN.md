@@ -6,7 +6,8 @@
 ## 0. What this fork is
 
 - `sysadminsmedia/homebox` (**upstream**) → `salthepal/homebox:main` (**mirror**) → `salthepal/homebox:custom` (**our features**).
-- Personal features only: **Projects** (multi-step upgrades) and **Google Calendar sync** for maintenance.
+- Personal features only: **Projects** (multi-step upgrades), **Google Calendar sync** and a private **ICS feed** for maintenance,
+  and **recurring maintenance** schedules.
 - Deployed on Unraid from `ghcr.io/salthepal/homebox:custom`, with Postgres. Reachable over Tailscale only (Tailscale Serve, `https://homebox.<tailnet>.ts.net`).
 
 ## 1. Branch model and flow
@@ -165,7 +166,7 @@ A project ("Upgrade NAS to 10GbE") is an ordered checklist of steps, linked to o
 - Tailscale Serve in front of the container (TLS on the ts.net name). The OAuth callback is a normal browser request from the logged-in user, so it works from any tailnet device. Only the optional ICS feed, when it must be fetched by an internet calendar service, needs Tailscale Funnel for `/api/v1/x/calendar/` (README → Deploying).
 - **Back up Postgres before the first deploy of each task that adds migrations.** Custom migrations are forward-only.
 
-## 9. As built (2026-11-28)
+## 9. As built (2026-11-28, updated 2026-12-04)
 
 All of §6 and §7, plus the optional ICS feed, are implemented and merged into `custom`. The design above stands. These are the places where
 the implementation is more specific than, or differs from, the plan. See [`README.md`](README.md) for the user-facing summary.
@@ -193,5 +194,14 @@ the implementation is more specific than, or differs from, the plan. See [`READM
   lock make concurrent passes (ent hook queue, hourly `x-recurring`, API writes) create the next entry exactly once. Wiring is in
   `backend/app/api/x_recurring_register.go`. UI: item tab "Recurring" and `/x/recurring` (nav entry), both through the existing seams.
 - **Not built:** two-way sync via `events.watch`.
+- **Audit round X2–X10 (2026-12):**
+  - X2: agent tooling: `.fork/check.sh` (the one check command, also run by CI), `upstream-status.sh`, `manifest.json` +
+    `manifest-check.py`, `API.md`, `.fork/AGENTS.md`, `.claude/` skills and session hook, `x-fork-health` workflow.
+  - X3: correctness: gcal writes under the reconciler's group lock, step completion dated by the user's local day, reopening a
+    step forgets its maintenance entry, race-free step positions, http(s)-only step URLs, size caps, sweep of deleted groups' projects.
+  - X4: one strict decoder and one error mapper for every feature (`api/httpx.go`); gcal management is owner-only.
+  - X5: frontend `useAction`/`useConfirm`/`fmtDate` everywhere, server-side progress and totals, a11y fixes.
+  - X6: project steps in the ICS feed. X7: project list search, status filter, item filter, sort, `include_steps=false`.
+  - X8: recurring maintenance (above). X9: Tailscale-only deploy; the ICS limiter reads `X-Forwarded-For` from the local proxy.
 - **CI note:** `x-ci` and `x-seam-guard` trigger only for PRs whose base is `custom`. A stacked PR (base = another feature branch) gets no checks until it is retargeted; if retargeting does not start them, run `x-ci` via *Run workflow* on the branch.
 

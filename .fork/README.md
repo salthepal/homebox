@@ -18,7 +18,8 @@ Docs in this folder: [`AGENTS.md`](AGENTS.md) (start here as an agent), [`API.md
 A project ("Upgrade NAS to 10GbE") is an ordered checklist of steps with a status, a budget, estimated and actual costs, and
 linked items.
 
-- **UI:** *Projects* in the nav (`/x/projects`, board by status; `/x/projects/<id>`, detail with reorder, edit and complete
+- **UI:** *Projects* in the nav (`/x/projects`, board by status with search, status filters and sort, all kept in the URL;
+  `/x/projects/<id>`, detail with reorder, edit and complete
   dialogs) and a *Projects* tab on every item page (`/item/<id>/projects`) with "New project for this item".
 - **Steps** are `todo`, `doing`, `blocked`, `done` or `skipped`. A step becomes done **only** through *Complete*
   (`POST .../complete`), never through a plain edit. Completing a step with "log as maintenance" and a linked item creates a
@@ -35,12 +36,14 @@ Maintenance entries (scheduled and completed) are mirrored to **one existing sha
   Options: include completed, include project steps, reminder minutes.
 - **Shared-calendar safety:** Homebox only patches or deletes events that are in its link table **and** carry its private
   marker. It never clears or deletes the calendar. Disconnect can optionally remove only Homebox's own events.
+- Connecting, choosing the calendar, changing options and disconnecting are **owner-only**; any member can press *Sync now*.
 - Sync triggers: a change hook on maintenance entries and project writes (debounced about 10 s), a periodic sync (default 15 min),
   and *Sync now*. A group deleted in Homebox has its Google credentials swept daily.
 - Refresh tokens are encrypted at rest (AES-GCM). The OAuth callback revalidates group membership.
 
 ### Private ICS feed (optional)
-A read-only `.ics` URL of the group's maintenance schedule for any calendar app, independent of Google. The group **owner**
+A read-only `.ics` URL of the group's maintenance schedule and dated project steps for any calendar app, independent of
+Google (mapped like the Google sync, honouring its options when a connection exists). The group **owner**
 creates, rotates or revokes it on `/x/calendar`; the token is stored hashed and shown once. At most 5000 events
 (completed within 365 days, scheduled within 2 years), `ETag`/304 support, rate-limited per IP.
 
