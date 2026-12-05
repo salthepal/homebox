@@ -455,3 +455,74 @@ wanted, so `main` stays a mirror to port from. (Shipped on the H6 branch, which 
   `gibson-night` is in `darkThemes`, so the date picker and invite dialog go dark under Gibson Night.
 - Fixed the one lint warning (`locales/zh-TW.test.ts`).
 **Done when:** `.fork/check.sh fe manifest` passes and the production build has no box logo.
+
+---
+
+## Phase Y — optimization round (2026-12-05 audit)
+
+### [x] Y1 · Audit: optimizations and improvements
+A read-through of `internal/custom`, the `x_*` wiring in `app/api`, the custom layer, `pages/home/index.vue` and the
+`x-*` workflows after the split. No code changed; the findings below are Y2–Y7, most important first.
+- **Robustness:** Google Calendar calls have no timeout. Production never sets `gcal.Options.HTTPClient`, so oauth2 and
+  the API client use `http.DefaultClient` (no timeout), and `ReconcileAll` / the queue run on the runner's context (no
+  deadline). A stalled connection to Google would hang that run while it holds the group's `groupLock`, which blocks
+  settings, calendar switch and disconnect for that group until a restart.
+- **Frontend load:** Home runs four `await useAsyncData` calls one after another (a waterfall, five requests counting
+  the "Whole House" lookup). It loads every project when it only shows `planning`/`in_progress` ones, and it calls
+  `items.getTree({ withItems: true })`, which loads every item in the house just to count them per floor.
+- **Backend queries:** `GET /projects?include_steps=false` (the board and Home) still loads every step row, notes
+  included, and drops it in the handler. The recurring pass calls `maint.State` once per schedule (on every hourly pass,
+  and again after every maintenance change through the hook). The ICS feed renders the calendar twice on each fetch
+  (once with a fixed DTSTAMP for the ETag, once for the body).
+- **Round trips:** the project page re-GETs the whole project after every write, even when the write already returns it
+  (`PUT /projects/{id}`, reorder, entities).
+- **Resilience:** `projects.Service.SweepOrphans` returns on the first group's error, so one bad group stops the
+  sweep for every group after it (recurring's `EnsureAll` already joins per-group errors).
+- **Dead code:** `projects.Repo.CompleteStep` is unused since completion became `ClaimStep` + `RecordStepMaintenance`;
+  `Repo.StartProject` is used only by tests.
+- **Considered, not proposed:** incremental Google sync with `syncToken` (Google doesn't allow it together with the
+  `privateExtendedProperty` filter the reconciler relies on); text-search indexes for projects (`ContainsFold` over a
+  personal-size table is cheap); chunking the `IN (...)` lists (SQLite allows 32766 variables, far above the fork's data).
+
+### [ ] Y2 · Timeouts for Google Calendar calls
+- In `newGcalReconciler` (`app/api/x_gcal_register.go`), pass `gcal.Options{HTTPClient: &http.Client{Timeout: 30 * time.Second}}`.
+- Give each reconcile run its own deadline (e.g. 5 min) in `Reconciler.runOne`, and the "Sync now" route as well, so
+  nothing can hold `groupLock` indefinitely.
+**Done when:** a test against `gcaltest` with a handler that never answers returns an error within the deadline, and a
+settings update for that group succeeds afterwards (SQLite + Postgres).
+
+### [ ] Y3 · Faster Home
+- Start the Home fetches together (`Promise.all`, or `lazy: true` with per-section loading states) instead of one
+  `await` after another.
+- Ask for `status=planning&status=in_progress` (with `include_steps=false`) for the countdown.
+- Floors: use the tree without items plus the locations list's `itemCount`, if that count matches what `countItems`
+  shows today (check whether upstream's count includes sub-locations); otherwise keep the tree but say why.
+**Done when:** Home makes its requests in parallel (checked in the browser's network panel or Playwright), the
+countdown and floors show the same numbers as before, and `.fork/check.sh fe` passes.
+
+### [ ] Y4 · Lighter project lists
+- `ListFilter.WithSteps` (or a separate summary query): when false, skip `WithSteps` and compute the step counts and cost
+  totals the DTO needs with one `GROUP BY project_id` query, so the board and Home don't read every step's notes.
+**Done when:** `include_steps=false` returns the same progress and cost totals as `true` (test on both DBs), and the
+step table is read once with aggregates rather than row by row.
+
+### [ ] Y5 · Fewer queries in background passes and the ICS feed
+- `upstream.Maintenance.States(ctx, gid, ids)`: one query for the open entries of every schedule in the group; use it in
+  `recurring.ensureLocked`.
+- ICS: render the body once and compute the ETag from the same events (e.g. hash the body with the DTSTAMP lines
+  removed, or hash the event slice), instead of rendering twice.
+**Done when:** the existing recurring and ICS tests pass unchanged on both DBs, and a test shows a group with N
+schedules issues one state query per pass.
+
+### [ ] Y6 · Use write responses on the project page
+- `pages/x/projects/[id].vue`: when the write returns the project (update, reorder, entities), use it instead of
+  calling `load()` again; for step writes, patch the step into the local project or reload, but not both. Keep the
+  reload on errors (the current behavior that recovers from a stale page).
+**Done when:** each successful write on the page makes one request (Playwright or network panel), and `.fork/check.sh fe`
+passes.
+
+### [ ] Y7 · Small cleanups
+- `projects.Service.SweepOrphans`: carry on past a failing group and return `errors.Join` of the failures.
+- Delete `projects.Repo.CompleteStep` (unused).
+- `x-ci.yml`: `cache-dependency-path: backend/go.sum` (it keys on `go.mod`, which misses dependency-only changes).
+**Done when:** `.fork/check.sh be be-pg lint` passes, with a test that a sweep failing on one group still sweeps the next.
