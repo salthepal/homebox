@@ -28,13 +28,20 @@
     <rect class="trim" x="70" y="114" width="260" height="9" />
 
     <!-- dormer: gable over three small windows, with a round light in the peak -->
-    <rect class="slate" x="138" y="50" width="64" height="46" />
-    <polygon class="slate trim-line" points="132,52 170,16 208,52" />
-    <circle class="glass" cx="170" cy="38" r="5" />
-    <rect class="glass" x="145" y="60" width="13" height="26" />
-    <rect class="glass" x="163.5" y="60" width="13" height="26" />
-    <rect class="glass" x="182" y="60" width="13" height="26" />
-    <rect class="trim" x="140" y="86" width="60" height="4" />
+    <rect class="slate" x="140" y="44" width="120" height="70" />
+    <rect class="trim" x="140" y="44" width="5" height="70" />
+    <rect class="trim" x="255" y="44" width="5" height="70" />
+    <polygon class="slate" points="130,48 200,4 270,48" />
+    <polygon class="trim" points="126,50 200,4 274,50 268,50 200,11 132,50" />
+    <circle class="trim" cx="200" cy="30" r="9" />
+    <circle class="glass" cx="200" cy="30" r="6" />
+    <rect class="trim" x="152" y="54" width="28" height="46" />
+    <rect class="glass" x="155" y="57" width="22" height="40" />
+    <rect class="trim" x="186" y="54" width="28" height="46" />
+    <rect class="glass" x="189" y="57" width="22" height="40" />
+    <rect class="trim" x="220" y="54" width="28" height="46" />
+    <rect class="glass" x="223" y="57" width="22" height="40" />
+    <rect class="stone" x="148" y="100" width="104" height="5" />
 
     <!-- upper wall -->
     <rect class="brick" x="78" y="123" width="244" height="88" />
