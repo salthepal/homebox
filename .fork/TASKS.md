@@ -310,8 +310,13 @@ before).
   - `BaseCard` was not adopted: the board's cards are links and the sections are tinted columns, which `BaseCard` doesn't fit.
   - Checked in Playwright against Postgres. Screenshots are in `.fork/screenshots/x5/`.
 
-### [ ] X6 · ICS feed: project steps
+### [x] X6 · ICS feed: project steps
 - 📋 step events in the ICS feed, sharing the mapping with Google Calendar and honouring the group's include options.
+- **Status:** done. `api/ics.go` `feedEvents` builds maintenance events, then step events through
+  `gcal.StepProvider` (same titles, icons and skip rules as Google), after filtering steps to the feed's windows.
+  `Deps.IcsSteps` (`gcal.EntStepLister`) is wired in `x_gcal_register.go`. The group's gcal `include_*` options
+  apply when a connection row exists. Steps share the 5000 cap (maintenance first, then nearest to today).
+  Tests: `app/api/x_ics_steps_test.go` (SQLite + Postgres). The calendar page says the options apply to the feed too.
 
 ### [ ] X7 · Projects board search/sort
 - `GET /projects` takes `q`, repeatable `status`, `entity_id` and `sort`.
