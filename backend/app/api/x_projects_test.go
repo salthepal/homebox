@@ -32,6 +32,8 @@ const (
 	pathProjects = "/projects"
 	jTitle       = "title"
 	jLogAsMaint  = "log_as_maintenance"
+	jDueDate     = "due_date"
+	hIfNoneMatch = "If-None-Match"
 )
 
 type projectsEnv struct {
@@ -165,7 +167,7 @@ func TestCustomProjectsHappyPath(t *testing.T) {
 
 	// Steps.
 	s1 := e.addStep(e.tokA, p.ID, map[string]any{
-		jTitle: "Buy NIC", jEstCost: 80, "url": "https://example.com/nic", "due_date": "2027-01-10",
+		jTitle: "Buy NIC", jEstCost: 80, "url": "https://example.com/nic", jDueDate: "2027-01-10",
 		jEntityID: nas, jLogAsMaint: true, "notes": "Intel X550",
 	})
 	s2 := e.addStep(e.tokA, p.ID, map[string]any{jTitle: "Install NIC", jEstCost: 0})
@@ -405,7 +407,7 @@ func TestCustomProjectsValidationAndAuth(t *testing.T) {
 		{"empty step title", http.MethodPost, fmt.Sprintf("/projects/%s/steps", p.ID), map[string]any{jTitle: ""}},
 		{"bad step status", http.MethodPost, fmt.Sprintf("/projects/%s/steps", p.ID), map[string]any{jTitle: "x", jStatus: "nope"}},
 		{"negative cost", http.MethodPost, fmt.Sprintf("/projects/%s/steps", p.ID), map[string]any{jTitle: "x", jEstCost: -5}},
-		{"bad due date", http.MethodPut, fmt.Sprintf("/projects/%s/steps/%s", p.ID, s.ID), map[string]any{jTitle: "x", "due_date": "13/13/2027"}},
+		{"bad due date", http.MethodPut, fmt.Sprintf("/projects/%s/steps/%s", p.ID, s.ID), map[string]any{jTitle: "x", jDueDate: "13/13/2027"}},
 		{"unknown item", http.MethodPost, fmt.Sprintf("/projects/%s/steps", p.ID), map[string]any{jTitle: "x", jEntityID: uuid.New()}},
 		{"link unknown item", http.MethodPut, fmt.Sprintf("/projects/%s/entities", p.ID), map[string]any{jEntityIDs: []uuid.UUID{uuid.New()}}},
 		{"reorder missing step", http.MethodPatch, fmt.Sprintf("/projects/%s/steps/order", p.ID), map[string]any{"step_ids": []uuid.UUID{}}},
