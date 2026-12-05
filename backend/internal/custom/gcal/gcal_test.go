@@ -27,9 +27,12 @@ const householdCal = "household@group.calendar.google.com"
 
 var testKey = bytes.Repeat([]byte{7}, 32)
 
+// testBaseURL is HBOX_X_PUBLIC_BASE_URL in these tests.
+const testBaseURL = "https://homebox.example.org"
+
 func testConfig() xconfig.Config {
 	return xconfig.Config{
-		PublicBaseURL:      "https://homebox.example.org",
+		PublicBaseURL:      testBaseURL,
 		GoogleClientID:     "client-id",
 		GoogleClientSecret: "client-secret",
 		SecretKey:          testKey,
@@ -285,7 +288,7 @@ func TestXGcalConnectFlow(t *testing.T) {
 	assert.True(t, st.Enabled)
 	assert.Empty(t, st.Missing)
 	assert.False(t, st.Connected)
-	assert.Equal(t, "https://homebox.example.org/api/v1/x/gcal/callback", st.RedirectURI)
+	assert.Equal(t, testBaseURL+"/api/v1/x/gcal/callback", st.RedirectURI)
 
 	u, err := e.svc.ConnectURL(e.uid, e.gid)
 	require.NoError(t, err)
@@ -293,7 +296,7 @@ func TestXGcalConnectFlow(t *testing.T) {
 	assert.Equal(t, "client-id", q.Get("client_id"))
 	assert.Equal(t, "offline", q.Get("access_type"))
 	assert.Equal(t, "consent", q.Get("prompt"))
-	assert.Equal(t, "https://homebox.example.org/api/v1/x/gcal/callback", q.Get("redirect_uri"))
+	assert.Equal(t, testBaseURL+"/api/v1/x/gcal/callback", q.Get("redirect_uri"))
 	assert.Contains(t, q.Get("scope"), gcal.ScopeEvents)
 	assert.Contains(t, q.Get("scope"), gcal.ScopeCalendarList)
 
