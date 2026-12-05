@@ -332,11 +332,13 @@
       "/item/[id]/projects",
       "/item/[id]/recurring",
       "/x/calendar",
+      "/x/house",
       "/x/projects",
       "/x/projects/[id]",
       "/x/recurring"
     ],
     "nav": [
+      "/x/house",
       "/x/projects",
       "/x/calendar",
       "/x/recurring"

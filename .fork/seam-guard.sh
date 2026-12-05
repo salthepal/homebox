@@ -23,6 +23,7 @@ set -f  # patterns below are matched with [[ == ]], never expanded as paths
 owned=(
   '.claude/*'
   '.fork/*'
+  '.github/README.md'
   '.github/workflows/x-*.yml'
   'backend/app/api/x_*.go'
   'backend/internal/custom/*'

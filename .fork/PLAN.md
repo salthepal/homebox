@@ -56,6 +56,7 @@ The rule behind all of these: **add new files, don't edit upstream files.** Edit
 .claude/CLAUDE.md  .claude/skills/  .claude/hooks/  .claude/settings.json   # Claude Code entry point, playbooks, session hook
 .fork/AGENTS.md  .fork/API.md  .fork/manifest.json  .fork/check.sh  .fork/upstream-status.sh   # tool-neutral agent tooling
 .fork/                                 # PLAN.md, TASKS.md, REPO-SETUP.md, SEAMS.txt, rebase.sh, seam-guard.sh
+.github/README.md                      # the fork's GitHub landing page (shown before the root README.md, which stays upstream's)
 .github/workflows/x-*.yml              # custom CI
 backend/app/api/x_register.go          # package main: registerCustom(...), the entry point (+ x_gcal_register.go for the gcal wiring)
 backend/app/api/x_*_test.go            # tests that need package main

@@ -7,7 +7,7 @@ Then, as needed:
 - `.fork/PLAN.md`: branch model, the **rebase contract (rules R1–R11, binding)**, architecture, as-built notes.
 - `.fork/TASKS.md`: task history. For new work, add a task there first, then do **one task per PR**.
 - `.fork/manifest.json` / `.fork/API.md`: what the fork adds, machine-readable / route spec.
-- `.fork/README.md`: user-facing overview, configuration, deploying. `.fork/REPO-SETUP.md`: GitHub settings (human-run).
+- `.github/README.md`: the repo's landing page (short). `.fork/README.md`: user-facing reference, configuration, deploying. `.fork/REPO-SETUP.md`: GitHub settings (human-run).
 
 Skills (in `.claude/skills/`): `fork-sync-upstream` (update from upstream), `fork-new-feature`,
 `fork-add-migration`, `fork-deploy`. Use them for those tasks.

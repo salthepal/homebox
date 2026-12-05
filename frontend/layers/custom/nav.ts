@@ -3,6 +3,7 @@
 import type { Component, ComputedRef } from "vue";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
 import MdiClipboardListOutline from "~icons/mdi/clipboard-list-outline";
+import MdiHomeCityOutline from "~icons/mdi/home-city-outline";
 import MdiCalendarSync from "~icons/mdi/calendar-sync";
 import MdiWrenchClock from "~icons/mdi/wrench-clock";
 
@@ -16,6 +17,13 @@ export type CustomNavItem = {
 
 export function customNavItems(t: (key: string) => string, route: RouteLocationNormalizedLoaded): CustomNavItem[] {
   return [
+    {
+      icon: MdiHomeCityOutline,
+      id: 103,
+      active: computed(() => route.path.startsWith("/x/house")),
+      name: computed(() => t("x.menu.house")),
+      to: "/x/house",
+    },
     {
       icon: MdiClipboardListOutline,
       id: 100,

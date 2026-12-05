@@ -3,7 +3,8 @@
     "menu": {
       "projects": "Projects",
       "calendar": "Calendar",
-      "recurring": "Recurring"
+      "recurring": "Recurring",
+      "house": "House"
     },
     "projects": {
       "title": "Projects",
@@ -299,6 +300,40 @@
         "paused": "Schedule paused",
         "resumed": "Schedule resumed",
         "deleted": "Schedule deleted"
+      }
+    },
+    "house": {
+      "title": "House",
+      "facade": "Drawing of the house front",
+      "unset": "No house item yet",
+      "change": "Choose the house item",
+      "pick": "Search items…",
+      "pick_hint": "Pick the item that stands for the whole house. Its custom fields (built, square feet, roof…) show up as facts here.",
+      "no_facts": "Add custom fields to the house item (built, square feet, roof year…) and they show up here.",
+      "countdown": {
+        "title": "Coming up",
+        "today": "Today",
+        "days": "{n, plural, one {# day} other {# days}}",
+        "overdue": "{n, plural, one {# day late} other {# days late}}"
+      },
+      "season": {
+        "title": "This season",
+        "subtitle": "Recurring maintenance due in the next 90 days.",
+        "overdue": "Overdue",
+        "empty": "Nothing due in the next 90 days. Schedules live in"
+      },
+      "floors": {
+        "title": "Floors",
+        "subtitle": "Top-level locations and the rooms inside them.",
+        "empty": "No locations yet.",
+        "items": "{n, plural, one {# item} other {# items}}"
+      },
+      "style": {
+        "title": "House style",
+        "subtitle": "Brick, slate and limestone, from the house itself. Off goes back to your previous theme.",
+        "light": "Gibson",
+        "night": "Gibson Night",
+        "off": "Off"
       }
     }
   }
