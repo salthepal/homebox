@@ -61,6 +61,7 @@ html.theme-gibson,
   --x-glow: 40 85% 60%;
   --x-iron: 24 10% 12%;
   --x-sky: 205 45% 92%;
+  --x-leaf: 105 28% 34%;
 }
 
 html.theme-gibson-night,
@@ -107,6 +108,7 @@ html.theme-gibson-night,
   --x-glow: 40 90% 62%;
   --x-iron: 15 10% 4%;
   --x-sky: 225 30% 14%;
+  --x-leaf: 110 20% 16%;
 }
 
 /* ---- Period details (H3): only under the Gibson themes ------------------------------------ */
@@ -147,4 +149,5 @@ html.theme-gibson [data-sidebar="sidebar"] .border-input.bg-background {
   --x-glow: initial;
   --x-iron: initial;
   --x-sky: initial;
+  --x-leaf: initial;
 }
